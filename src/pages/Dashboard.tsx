@@ -352,26 +352,77 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Platform Distribution */}
+      {/* Platform Distribution - Pie Chart */}
       {platforms.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">By Platform</h2>
           <Card className="border-0 shadow-sm">
-            <CardContent className="p-4 space-y-3">
-              {platforms.map(([name, count]) => (
-                <div key={name} className="flex items-center gap-3">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary text-secondary-foreground shrink-0">
-                    <Layers className="h-3.5 w-3.5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="font-medium truncate">{name}</span>
-                      <span className="text-muted-foreground shrink-0 tabular-nums">{count}</span>
-                    </div>
-                    <Progress value={(count / maxPlatformCount) * 100} className="h-1.5" />
-                  </div>
+            <CardContent className="p-4">
+              <div className="flex items-center gap-4">
+                {/* Pie chart */}
+                <div className="shrink-0">
+                  <svg viewBox="0 0 100 100" className="h-28 w-28">
+                    {(() => {
+                      const total = platforms.reduce((s, [, c]) => s + c, 0);
+                      const pieColors = [
+                        'hsl(var(--primary))',
+                        'hsl(210 80% 55%)',
+                        'hsl(280 60% 55%)',
+                        'hsl(45 90% 55%)',
+                        'hsl(160 60% 45%)',
+                      ];
+                      let cumAngle = -90;
+                      return platforms.map(([name, count], i) => {
+                        const pct = count / total;
+                        const angle = pct * 360;
+                        const startAngle = cumAngle;
+                        cumAngle += angle;
+                        const startRad = (startAngle * Math.PI) / 180;
+                        const endRad = ((startAngle + angle) * Math.PI) / 180;
+                        const largeArc = angle > 180 ? 1 : 0;
+                        const x1 = 50 + 40 * Math.cos(startRad);
+                        const y1 = 50 + 40 * Math.sin(startRad);
+                        const x2 = 50 + 40 * Math.cos(endRad);
+                        const y2 = 50 + 40 * Math.sin(endRad);
+                        if (platforms.length === 1) {
+                          return <circle key={name} cx="50" cy="50" r="40" fill={pieColors[0]} />;
+                        }
+                        return (
+                          <path
+                            key={name}
+                            d={`M50,50 L${x1},${y1} A40,40 0 ${largeArc},1 ${x2},${y2} Z`}
+                            fill={pieColors[i % pieColors.length]}
+                            stroke="hsl(var(--card))"
+                            strokeWidth="1.5"
+                          />
+                        );
+                      });
+                    })()}
+                    <circle cx="50" cy="50" r="22" fill="hsl(var(--card))" />
+                    <text x="50" y="48" textAnchor="middle" className="fill-foreground text-[11px] font-bold">{platforms.reduce((s, [, c]) => s + c, 0)}</text>
+                    <text x="50" y="58" textAnchor="middle" className="fill-muted-foreground text-[7px]">total</text>
+                  </svg>
                 </div>
-              ))}
+                {/* Legend */}
+                <div className="flex-1 space-y-2">
+                  {platforms.map(([name, count], i) => {
+                    const pieColors = [
+                      'hsl(var(--primary))',
+                      'hsl(210 80% 55%)',
+                      'hsl(280 60% 55%)',
+                      'hsl(45 90% 55%)',
+                      'hsl(160 60% 45%)',
+                    ];
+                    return (
+                      <div key={name} className="flex items-center gap-2">
+                        <div className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: pieColors[i % pieColors.length] }} />
+                        <span className="text-xs font-medium truncate flex-1">{name}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">{count}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </CardContent>
           </Card>
         </div>
