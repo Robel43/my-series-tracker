@@ -8,10 +8,13 @@ import WatchList from "./pages/WatchList";
 import AddEditEntry from "./pages/AddEditEntry";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
+import { useTheme } from "@/hooks/useTheme";
 
 const queryClient = new QueryClient();
 
-const App = () => (
+const App = () => {
+  useTheme();
+  return (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Sonner />
@@ -30,6 +33,7 @@ const App = () => (
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
-);
+  );
+};
 
 export default App;
