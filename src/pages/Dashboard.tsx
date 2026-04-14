@@ -1,12 +1,19 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
-import { db, STATUS_LABELS, type Entry, type EntryStatus } from '@/db/database';
+import { db, STATUS_LABELS, type EntryStatus } from '@/db/database';
 import { Card, CardContent } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle, CalendarClock, TrendingUp, ChevronRight, Layers } from 'lucide-react';
+import {
+  Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
+  CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
+  Clapperboard, Monitor
+} from 'lucide-react';
 import { format, differenceInDays, isFuture } from 'date-fns';
 import { cn } from '@/lib/utils';
+
+type StatusFilterType = 'all' | 'movie' | 'series';
 
 const statusIcons: Record<EntryStatus, React.ElementType> = {
   plan_to_watch: Clock,
@@ -16,7 +23,15 @@ const statusIcons: Record<EntryStatus, React.ElementType> = {
   on_hold: Pause,
 };
 
-const statusColors: Record<EntryStatus, string> = {
+const statusBarColors: Record<EntryStatus, string> = {
+  plan_to_watch: '[&>div]:bg-info',
+  watching: '[&>div]:bg-emerald-500',
+  completed: '[&>div]:bg-primary',
+  dropped: '[&>div]:bg-destructive',
+  on_hold: '[&>div]:bg-amber-500',
+};
+
+const statusIconColors: Record<EntryStatus, string> = {
   plan_to_watch: 'text-info bg-info/10',
   watching: 'text-emerald-500 bg-emerald-500/10',
   completed: 'text-primary bg-primary/10',
@@ -24,9 +39,17 @@ const statusColors: Record<EntryStatus, string> = {
   on_hold: 'text-amber-500 bg-amber-500/10',
 };
 
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function Dashboard() {
   const entries = useLiveQuery(() => db.entries.toArray()) ?? [];
   const navigate = useNavigate();
+  const [statusView, setStatusView] = useState<StatusFilterType>('all');
 
   const totalMovies = entries.filter((e) => e.type === 'movie').length;
   const totalSeries = entries.filter((e) => e.type === 'series').length;
@@ -37,9 +60,13 @@ export default function Dashboard() {
     ? (rated.reduce((s, e) => s + e.rating, 0) / rated.length).toFixed(1)
     : '—';
 
-  // Status breakdown counts
+  // Filtered entries for status breakdown
+  const statusEntries = statusView === 'all'
+    ? entries
+    : entries.filter((e) => e.type === statusView);
+
   const statusCounts = Object.keys(STATUS_LABELS).reduce((acc, key) => {
-    acc[key as EntryStatus] = entries.filter((e) => e.status === key).length;
+    acc[key as EntryStatus] = statusEntries.filter((e) => e.status === key).length;
     return acc;
   }, {} as Record<EntryStatus, number>);
 
@@ -57,7 +84,7 @@ export default function Dashboard() {
     .sort((a, b) => new Date(a.nextReleaseDate!).getTime() - new Date(b.nextReleaseDate!).getTime())
     .slice(0, 4);
 
-  // Continue watching (series with progress)
+  // Continue watching
   const continueWatching = watching
     .filter((e) => e.type === 'series' && e.currentSeason)
     .slice(0, 4);
@@ -75,62 +102,112 @@ export default function Dashboard() {
     .slice(0, 4);
 
   const stats = [
-    { label: 'Movies', value: totalMovies, icon: Film, color: 'text-blue-500 bg-blue-500/10' },
-    { label: 'Series', value: totalSeries, icon: Tv, color: 'text-violet-500 bg-violet-500/10' },
-    { label: 'Avg Rating', value: avgRating, icon: Star, color: 'text-amber-500 bg-amber-500/10' },
-    { label: 'Completed', value: completed, icon: CheckCircle2, color: 'text-primary bg-primary/10' },
+    { label: 'Movies', value: totalMovies, icon: Clapperboard, gradient: 'from-blue-500/20 to-blue-600/5', iconColor: 'text-blue-500' },
+    { label: 'Series', value: totalSeries, icon: Monitor, gradient: 'from-violet-500/20 to-violet-600/5', iconColor: 'text-violet-500' },
+    { label: 'Avg Rating', value: avgRating, icon: Star, gradient: 'from-amber-500/20 to-amber-600/5', iconColor: 'text-amber-500' },
+    { label: 'Completed', value: completed, icon: CheckCircle2, gradient: 'from-primary/20 to-primary/5', iconColor: 'text-primary' },
+  ];
+
+  const statusFilterOptions: { key: StatusFilterType; label: string; icon: React.ElementType }[] = [
+    { key: 'all', label: 'All', icon: Layers },
+    { key: 'movie', label: 'Movies', icon: Film },
+    { key: 'series', label: 'Series', icon: Tv },
   ];
 
   return (
     <div className="px-4 pb-24 pt-6 space-y-6">
       {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold">SeriesTracker</h1>
-        <p className="text-muted-foreground text-sm">Your entertainment hub</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <p className="text-sm text-muted-foreground">{getGreeting()} 👋</p>
+          <h1 className="text-2xl font-bold tracking-tight">SeriesTracker</h1>
+        </div>
+        {entries.length > 0 && (
+          <div className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5">
+            <TrendingUp className="h-3.5 w-3.5 text-primary" />
+            <span className="text-xs font-semibold text-primary">{entries.length} titles</span>
+          </div>
+        )}
       </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3">
         {stats.map((s) => (
-          <Card key={s.label} className="border-0 shadow-sm">
-            <CardContent className="flex items-center gap-3 p-4">
-              <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${s.color}`}>
+          <Card key={s.label} className="border-0 shadow-sm overflow-hidden relative">
+            <div className={`absolute inset-0 bg-gradient-to-br ${s.gradient} pointer-events-none`} />
+            <CardContent className="flex items-center gap-3 p-4 relative">
+              <div className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-card/80 backdrop-blur-sm shadow-sm ${s.iconColor}`}>
                 <s.icon className="h-5 w-5" />
               </div>
               <div>
-                <p className="text-2xl font-bold leading-none">{s.value}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{s.label}</p>
+                <p className="text-2xl font-bold leading-none tracking-tight">{s.value}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">{s.label}</p>
               </div>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Status Breakdown */}
+      {/* Status Breakdown with Filter */}
       {entries.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Status Overview</h2>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Status Overview</h2>
+          </div>
           <Card className="border-0 shadow-sm">
-            <CardContent className="p-4 space-y-3">
-              {(Object.entries(STATUS_LABELS) as [EntryStatus, string][]).map(([key, label]) => {
-                const count = statusCounts[key];
-                const Icon = statusIcons[key];
-                const pct = entries.length ? (count / entries.length) * 100 : 0;
-                return (
-                  <div key={key} className="flex items-center gap-3">
-                    <div className={cn('flex h-7 w-7 items-center justify-center rounded-lg shrink-0', statusColors[key])}>
-                      <Icon className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="font-medium">{label}</span>
-                        <span className="text-muted-foreground">{count}</span>
+            <CardContent className="p-4 space-y-4">
+              {/* Toggle buttons */}
+              <div className="flex bg-secondary/60 rounded-xl p-1 gap-1">
+                {statusFilterOptions.map((opt) => (
+                  <button
+                    key={opt.key}
+                    onClick={() => setStatusView(opt.key)}
+                    className={cn(
+                      'flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium transition-all duration-200',
+                      statusView === opt.key
+                        ? 'bg-card text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    <opt.icon className="h-3.5 w-3.5" />
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Status bars */}
+              <div className="space-y-3">
+                {(Object.entries(STATUS_LABELS) as [EntryStatus, string][]).map(([key, label]) => {
+                  const count = statusCounts[key];
+                  const total = statusEntries.length;
+                  const pct = total ? (count / total) * 100 : 0;
+                  const Icon = statusIcons[key];
+                  return (
+                    <div key={key} className="flex items-center gap-3">
+                      <div className={cn('flex h-7 w-7 items-center justify-center rounded-lg shrink-0', statusIconColors[key])}>
+                        <Icon className="h-3.5 w-3.5" />
                       </div>
-                      <Progress value={pct} className="h-1.5" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="font-medium">{label}</span>
+                          <span className="text-muted-foreground tabular-nums">{count}</span>
+                        </div>
+                        <Progress value={pct} className={cn('h-1.5 bg-secondary/50', statusBarColors[key])} />
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              {/* Summary pill */}
+              {statusEntries.length > 0 && (
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  <span className="text-[10px] text-muted-foreground">
+                    {statusView === 'all' ? 'Total' : statusView === 'movie' ? 'Movies' : 'Series'}:{' '}
+                    <span className="font-semibold text-foreground">{statusEntries.length}</span> titles
+                  </span>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -141,7 +218,7 @@ export default function Dashboard() {
         <div>
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Continue Watching</h2>
-            <button onClick={() => navigate('/list')} className="text-xs text-primary font-medium flex items-center gap-0.5">
+            <button onClick={() => navigate('/list')} className="text-xs text-primary font-medium flex items-center gap-0.5 hover:underline">
               See all <ChevronRight className="h-3 w-3" />
             </button>
           </div>
@@ -169,7 +246,7 @@ export default function Dashboard() {
                         {entry.totalSeasons && (
                           <div className="flex items-center gap-2 mt-1.5">
                             <Progress value={progress} className="h-1.5 flex-1" />
-                            <span className="text-[10px] text-muted-foreground shrink-0">
+                            <span className="text-[10px] text-muted-foreground shrink-0 tabular-nums">
                               {entry.currentSeason}/{entry.totalSeasons}
                             </span>
                           </div>
@@ -191,15 +268,22 @@ export default function Dashboard() {
           <div className="space-y-2">
             {upcoming.map((entry) => {
               const daysLeft = differenceInDays(new Date(entry.nextReleaseDate!), new Date());
+              const isUrgent = daysLeft <= 3;
               return (
                 <Card
                   key={entry.id}
-                  className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform"
+                  className={cn(
+                    'border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform',
+                    isUrgent && 'ring-1 ring-primary/20'
+                  )}
                   onClick={() => navigate(`/edit/${entry.id}`)}
                 >
                   <CardContent className="flex items-center justify-between p-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                      <div className={cn(
+                        'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+                        isUrgent ? 'bg-primary/15 text-primary' : 'bg-primary/10 text-primary'
+                      )}>
                         <CalendarClock className="h-5 w-5" />
                       </div>
                       <div className="min-w-0">
@@ -209,8 +293,16 @@ export default function Dashboard() {
                         </p>
                       </div>
                     </div>
-                    <Badge variant="outline" className="shrink-0 bg-primary/10 text-primary border-primary/20 text-[10px]">
-                      {daysLeft === 0 ? 'Today!' : daysLeft === 1 ? 'Tomorrow' : `${daysLeft}d`}
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'shrink-0 text-[10px] font-semibold',
+                        isUrgent
+                          ? 'bg-primary/15 text-primary border-primary/30'
+                          : 'bg-secondary text-secondary-foreground border-transparent'
+                      )}
+                    >
+                      {daysLeft === 0 ? '🔥 Today!' : daysLeft === 1 ? 'Tomorrow' : `${daysLeft} days`}
                     </Badge>
                   </CardContent>
                 </Card>
@@ -223,21 +315,36 @@ export default function Dashboard() {
       {/* Top Rated */}
       {topRated.length > 0 && (
         <div>
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Top Rated</h2>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Top Rated</h2>
+            <Sparkles className="h-4 w-4 text-amber-500" />
+          </div>
           <div className="grid grid-cols-2 gap-2">
             {topRated.map((entry, i) => (
               <Card
                 key={entry.id}
-                className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform"
+                className={cn(
+                  'border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden relative',
+                  i === 0 && 'ring-1 ring-amber-500/20'
+                )}
                 onClick={() => navigate(`/edit/${entry.id}`)}
               >
-                <CardContent className="p-3">
-                  <div className="flex items-center gap-1 text-amber-500 mb-1.5">
-                    <Star className="h-3.5 w-3.5 fill-current" />
-                    <span className="text-sm font-bold">{entry.rating}</span>
+                {i === 0 && <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-transparent pointer-events-none" />}
+                <CardContent className="p-3 relative">
+                  <div className="flex items-center gap-1.5 text-amber-500 mb-2">
+                    <Star className="h-4 w-4 fill-current" />
+                    <span className="text-base font-bold tabular-nums">{entry.rating}</span>
+                    {i === 0 && <span className="text-[9px] font-semibold ml-auto bg-amber-500/15 px-1.5 py-0.5 rounded-full">BEST</span>}
                   </div>
                   <p className="text-xs font-semibold truncate">{entry.title}</p>
-                  <p className="text-[10px] text-muted-foreground capitalize">{entry.type}</p>
+                  <div className="flex items-center gap-1 mt-1">
+                    {entry.type === 'movie' ? (
+                      <Film className="h-3 w-3 text-muted-foreground" />
+                    ) : (
+                      <Tv className="h-3 w-3 text-muted-foreground" />
+                    )}
+                    <p className="text-[10px] text-muted-foreground capitalize">{entry.type}</p>
+                  </div>
                 </CardContent>
               </Card>
             ))}
@@ -259,7 +366,7 @@ export default function Dashboard() {
                   <div className="flex-1 min-w-0">
                     <div className="flex justify-between text-xs mb-1">
                       <span className="font-medium truncate">{name}</span>
-                      <span className="text-muted-foreground shrink-0">{count}</span>
+                      <span className="text-muted-foreground shrink-0 tabular-nums">{count}</span>
                     </div>
                     <Progress value={(count / maxPlatformCount) * 100} className="h-1.5" />
                   </div>
@@ -310,11 +417,13 @@ export default function Dashboard() {
       {/* Empty State */}
       {entries.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
-            <Film className="h-8 w-8 text-primary" />
+          <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-primary/20 to-primary/5 mb-5 shadow-sm">
+            <Film className="h-10 w-10 text-primary" />
           </div>
           <h2 className="text-lg font-semibold mb-1">No entries yet</h2>
-          <p className="text-sm text-muted-foreground">Tap the + button to add your first movie or series</p>
+          <p className="text-sm text-muted-foreground max-w-[240px]">
+            Tap the <span className="inline-flex items-center text-primary font-semibold">+</span> button to add your first movie or series
+          </p>
         </div>
       )}
     </div>
