@@ -12,6 +12,8 @@ export interface Entry {
   rating: number;
   notes: string;
   dateAdded: Date;
+  updatedAt: Date;
+  completedAt?: Date;
   // Series-specific
   totalSeasons?: number;
   currentSeason?: number;
@@ -31,9 +33,22 @@ class SeriesTrackerDB extends Dexie {
 
   constructor() {
     super('SeriesTrackerDB');
+    
     this.version(1).stores({
       entries: '++id, title, type, status, platform, rating, dateAdded',
       platforms: '++id, &name',
+    });
+
+    this.version(2).stores({
+      entries: '++id, title, type, status, platform, rating, dateAdded, updatedAt, completedAt',
+      platforms: '++id, &name',
+    }).upgrade(tx => {
+      return tx.table('entries').toCollection().modify(entry => {
+        if (!entry.updatedAt) entry.updatedAt = entry.dateAdded || new Date();
+        if (entry.status === 'completed' && !entry.completedAt) {
+          entry.completedAt = entry.dateAdded || new Date();
+        }
+      });
     });
   }
 }

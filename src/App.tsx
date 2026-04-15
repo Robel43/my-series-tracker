@@ -1,4 +1,3 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -9,13 +8,17 @@ import AddEditEntry from "./pages/AddEditEntry";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
 import { useTheme } from "@/hooks/useTheme";
-
-const queryClient = new QueryClient();
+import { useEffect } from "react";
+import { initNotifications } from "@/services/notificationsService";
 
 const App = () => {
   useTheme();
+
+  useEffect(() => {
+    initNotifications();
+  }, []);
+
   return (
-  <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Sonner />
       <BrowserRouter>
@@ -32,7 +35,6 @@ const App = () => {
         </div>
       </BrowserRouter>
     </TooltipProvider>
-  </QueryClientProvider>
   );
 };
 

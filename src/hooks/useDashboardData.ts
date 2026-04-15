@@ -1,0 +1,90 @@
+import { useMemo } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, STATUS_LABELS, type Entry, type EntryStatus, type EntryType } from '@/db/database';
+import { isFuture, differenceInDays } from 'date-fns';
+
+export type StatusFilterType = 'all' | 'movie' | 'series';
+
+export interface DashboardData {
+  entries: Entry[];
+  totalMovies: number;
+  totalSeries: number;
+  totalCompleted: number;
+  avgRating: string;
+  watching: Entry[];
+  statusCounts: Record<EntryStatus, number>;
+  statusTotal: number;
+  continueWatching: Entry[];
+  upcoming: Entry[];
+  topRated: Entry[];
+  recentlyCompleted: Entry[];
+  platformCounts: [string, number][];
+}
+
+export function useDashboardData(statusView: StatusFilterType): DashboardData {
+  const entries = useLiveQuery(() => db.entries.toArray()) ?? [];
+
+  return useMemo(() => {
+    const totalMovies = entries.filter(e => e.type === 'movie').length;
+    const totalSeries = entries.filter(e => e.type === 'series').length;
+    const watching = entries.filter(e => e.status === 'watching');
+    const totalCompleted = entries.filter(e => e.status === 'completed').length;
+    const rated = entries.filter(e => e.rating > 0);
+    const avgRating = rated.length
+      ? (rated.reduce((s, e) => s + e.rating, 0) / rated.length).toFixed(1)
+      : '—';
+
+    // Status breakdown filtered by type
+    const statusEntries = statusView === 'all' ? entries : entries.filter(e => e.type === statusView);
+    const statusCounts = {} as Record<EntryStatus, number>;
+    (Object.keys(STATUS_LABELS) as EntryStatus[]).forEach(s => {
+      statusCounts[s] = statusEntries.filter(e => e.status === s).length;
+    });
+
+    // Platform distribution
+    const platformMap = new Map<string, number>();
+    entries.forEach(e => {
+      if (e.platform) platformMap.set(e.platform, (platformMap.get(e.platform) || 0) + 1);
+    });
+    const platformCounts = [...platformMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+    // Upcoming releases
+    const upcoming = entries
+      .filter(e => e.nextReleaseDate && isFuture(new Date(e.nextReleaseDate)))
+      .sort((a, b) => new Date(a.nextReleaseDate!).getTime() - new Date(b.nextReleaseDate!).getTime())
+      .slice(0, 4);
+
+    // Continue watching
+    const continueWatching = watching
+      .filter(e => e.type === 'series' && e.currentSeason)
+      .slice(0, 4);
+
+    // Recently completed (now using completedAt)
+    const recentlyCompleted = entries
+      .filter(e => e.status === 'completed')
+      .sort((a, b) => new Date(b.completedAt || b.dateAdded).getTime() - new Date(a.completedAt || a.dateAdded).getTime())
+      .slice(0, 4);
+
+    // Top rated
+    const topRated = [...entries]
+      .filter(e => e.rating > 0)
+      .sort((a, b) => b.rating - a.rating)
+      .slice(0, 4);
+
+    return {
+      entries,
+      totalMovies,
+      totalSeries,
+      totalCompleted,
+      avgRating,
+      watching,
+      statusCounts,
+      statusTotal: statusEntries.length,
+      continueWatching,
+      upcoming,
+      topRated,
+      recentlyCompleted,
+      platformCounts,
+    };
+  }, [entries, statusView]);
+}
