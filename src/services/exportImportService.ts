@@ -1,0 +1,161 @@
+import { z } from 'zod';
+import { db, type Entry, type Platform } from '@/db/database';
+
+// ─── Schema for validation ────────────────────────────
+
+const entrySchema = z.object({
+  title: z.string().min(1),
+  type: z.enum(['movie', 'series']),
+  status: z.enum(['plan_to_watch', 'watching', 'completed', 'dropped', 'on_hold']),
+  platform: z.string().default(''),
+  rating: z.number().min(0).max(10).default(0),
+  notes: z.string().default(''),
+  dateAdded: z.string().or(z.date()),
+  updatedAt: z.string().or(z.date()).optional(),
+  completedAt: z.string().or(z.date()).nullable().optional(),
+  totalSeasons: z.number().min(0).nullable().optional(),
+  currentSeason: z.number().min(0).nullable().optional(),
+  currentEpisode: z.number().min(0).nullable().optional(),
+  nextReleaseDate: z.string().or(z.date()).nullable().optional(),
+});
+
+const exportSchema = z.object({
+  version: z.number(),
+  exportedAt: z.string(),
+  entries: z.array(entrySchema),
+  platforms: z.array(z.object({ name: z.string().min(1) })),
+});
+
+type ExportData = z.infer<typeof exportSchema>;
+
+// ─── Export ───────────────────────────────────────────
+
+export async function exportData(): Promise<string> {
+  const entries = await db.entries.toArray();
+  const platforms = await db.platforms.toArray();
+
+  const data: ExportData = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    entries: entries.map(({ id, notificationId, ...rest }) => ({
+      ...rest,
+      dateAdded: rest.dateAdded instanceof Date ? rest.dateAdded.toISOString() : String(rest.dateAdded),
+      updatedAt: rest.updatedAt instanceof Date ? rest.updatedAt.toISOString() : String(rest.updatedAt || ''),
+      completedAt: rest.completedAt instanceof Date ? rest.completedAt.toISOString() : rest.completedAt ? String(rest.completedAt) : null,
+      nextReleaseDate: rest.nextReleaseDate instanceof Date ? rest.nextReleaseDate.toISOString() : rest.nextReleaseDate ? String(rest.nextReleaseDate) : null,
+    })),
+    platforms: platforms.map(({ id, ...rest }) => rest),
+  };
+
+  return JSON.stringify(data, null, 2);
+}
+
+// ─── Import ──────────────────────────────────────────
+
+export type ImportMode = 'replace' | 'merge';
+
+export interface ImportResult {
+  entriesImported: number;
+  platformsImported: number;
+  errors: string[];
+}
+
+export async function importData(jsonString: string, mode: ImportMode): Promise<ImportResult> {
+  const errors: string[] = [];
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonString);
+  } catch {
+    throw new Error('Invalid JSON file');
+  }
+
+  const result = exportSchema.safeParse(parsed);
+  if (!result.success) {
+    throw new Error('Invalid data format: ' + result.error.issues.map(i => i.message).join(', '));
+  }
+
+  const data = result.data;
+
+  if (mode === 'replace') {
+    await db.entries.clear();
+    await db.platforms.clear();
+  }
+
+  // Import platforms
+  let platformsImported = 0;
+  for (const platform of data.platforms) {
+    try {
+      const existing = await db.platforms.where('name').equalsIgnoreCase(platform.name).first();
+      if (!existing) {
+        await db.platforms.add({ name: platform.name });
+        platformsImported++;
+      }
+    } catch (err) {
+      errors.push(`Platform "${platform.name}": ${err}`);
+    }
+  }
+
+  // Import entries
+  let entriesImported = 0;
+  for (const entry of data.entries) {
+    try {
+      const entryData: Omit<Entry, 'id'> = {
+        title: entry.title,
+        type: entry.type,
+        status: entry.status,
+        platform: entry.platform,
+        rating: entry.rating,
+        notes: entry.notes,
+        dateAdded: new Date(entry.dateAdded),
+        updatedAt: entry.updatedAt ? new Date(entry.updatedAt) : new Date(),
+        completedAt: entry.completedAt ? new Date(entry.completedAt) : undefined,
+        totalSeasons: entry.totalSeasons ?? undefined,
+        currentSeason: entry.currentSeason ?? undefined,
+        currentEpisode: entry.currentEpisode ?? undefined,
+        nextReleaseDate: entry.nextReleaseDate ? new Date(entry.nextReleaseDate) : undefined,
+      };
+
+      if (mode === 'merge') {
+        // Skip if exact title + type combo exists
+        const existing = await db.entries
+          .filter(e => e.title.toLowerCase() === entry.title.toLowerCase() && e.type === entry.type)
+          .first();
+        if (existing) {
+          errors.push(`Skipped duplicate: "${entry.title}"`);
+          continue;
+        }
+      }
+
+      await db.entries.add(entryData as Entry);
+      entriesImported++;
+    } catch (err) {
+      errors.push(`Entry "${entry.title}": ${err}`);
+    }
+  }
+
+  return { entriesImported, platformsImported, errors };
+}
+
+export function downloadJson(data: string, filename: string): void {
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export function triggerFileInput(onLoad: (content: string) => void): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    onLoad(text);
+  };
+  input.click();
+}
