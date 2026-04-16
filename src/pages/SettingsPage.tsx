@@ -2,15 +2,22 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTheme } from '@/hooks/useTheme';
 import { db } from '@/db/database';
-import { renamePlatform, deletePlatform } from '@/services/platformsService';
+import { renamePlatform, deletePlatform, mergePlatforms } from '@/services/platformsService';
 import { exportData, importData, downloadJson, triggerFileInput, type ImportMode } from '@/services/exportImportService';
+import {
+  areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
+} from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { Sun, Moon, Monitor, Download, Upload, Pencil, Trash2, AlertTriangle } from 'lucide-react';
+import {
+  Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
+  AlertTriangle, Bell, RefreshCw, Merge,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function SettingsPage() {
@@ -19,6 +26,11 @@ export default function SettingsPage() {
   const [editingPlatform, setEditingPlatform] = useState<{ id: number; name: string } | null>(null);
   const [importMode, setImportMode] = useState<ImportMode>('merge');
   const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [mergeDialogOpen, setMergeDialogOpen] = useState(false);
+  const [mergeSource, setMergeSource] = useState('');
+  const [mergeTarget, setMergeTarget] = useState('');
+  const [notifEnabled, setNotifEnabled] = useState(areNotificationsEnabled);
+  const [rescheduling, setRescheduling] = useState(false);
 
   const handleExport = async () => {
     try {
@@ -67,6 +79,42 @@ export default function SettingsPage() {
     }
   };
 
+  const handleMerge = async () => {
+    const src = platforms.find(p => String(p.id) === mergeSource);
+    const tgt = platforms.find(p => String(p.id) === mergeTarget);
+    if (!src || !tgt || src.id === tgt.id) {
+      toast.error('Select two different platforms');
+      return;
+    }
+    try {
+      await mergePlatforms(src.id!, tgt.id!);
+      toast.success(`Merged "${src.name}" into "${tgt.name}"`);
+      setMergeDialogOpen(false);
+      setMergeSource('');
+      setMergeTarget('');
+    } catch {
+      toast.error('Merge failed');
+    }
+  };
+
+  const handleToggleNotifications = (enabled: boolean) => {
+    setNotificationsEnabled(enabled);
+    setNotifEnabled(enabled);
+    toast.success(enabled ? 'Notifications enabled' : 'Notifications disabled');
+  };
+
+  const handleReschedule = async () => {
+    setRescheduling(true);
+    try {
+      const result = await rescheduleAllReminders();
+      toast.success(`Scheduled ${result.scheduled} reminder(s)${result.skipped ? `, ${result.skipped} skipped` : ''}`);
+    } catch {
+      toast.error('Failed to reschedule');
+    } finally {
+      setRescheduling(false);
+    }
+  };
+
   return (
     <div className="px-4 pb-24 pt-6 space-y-6">
       <h1 className="text-2xl font-bold">Settings</h1>
@@ -92,6 +140,35 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Notifications */}
+      <div>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Notifications</h2>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Bell className="h-5 w-5 text-primary" />
+                <div>
+                  <Label className="text-sm font-medium">Release Reminders</Label>
+                  <p className="text-[11px] text-muted-foreground">Get notified before new seasons</p>
+                </div>
+              </div>
+              <Switch checked={notifEnabled} onCheckedChange={handleToggleNotifications} />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full justify-start gap-2 bg-card border-0 shadow-sm"
+              onClick={handleReschedule}
+              disabled={rescheduling || !notifEnabled}
+            >
+              <RefreshCw className={`h-4 w-4 text-primary ${rescheduling ? 'animate-spin' : ''}`} />
+              {rescheduling ? 'Rescheduling...' : 'Rebuild All Reminders'}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* Data Management */}
       <div>
@@ -144,7 +221,55 @@ export default function SettingsPage() {
 
       {/* Platform Management */}
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Platforms</h2>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Platforms</h2>
+          {platforms.length >= 2 && (
+            <Dialog open={mergeDialogOpen} onOpenChange={setMergeDialogOpen}>
+              <DialogTrigger asChild>
+                <button className="text-xs text-primary font-medium flex items-center gap-1 hover:underline">
+                  <Merge className="h-3 w-3" /> Merge
+                </button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Merge Platforms</DialogTitle>
+                </DialogHeader>
+                <p className="text-xs text-muted-foreground">Move all entries from one platform to another, then delete the source.</p>
+                <div className="space-y-3 mt-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs">Merge from (will be deleted)</Label>
+                    <Select value={mergeSource} onValueChange={setMergeSource}>
+                      <SelectTrigger className="h-9 text-sm">
+                        <SelectValue placeholder="Select source" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {platforms.filter(p => String(p.id) !== mergeTarget).map(p => (
+                          <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs">Merge into (will keep)</Label>
+                    <Select value={mergeTarget} onValueChange={setMergeTarget}>
+                      <SelectTrigger className="h-9 text-sm">
+                        <SelectValue placeholder="Select target" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {platforms.filter(p => String(p.id) !== mergeSource).map(p => (
+                          <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button onClick={handleMerge} className="w-full" disabled={!mergeSource || !mergeTarget}>
+                    <Merge className="h-4 w-4 mr-2" /> Merge Platforms
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
         <Card className="border-0 shadow-sm">
           <CardContent className="p-4 space-y-2">
             {platforms.map((p) => (
@@ -183,13 +308,13 @@ export default function SettingsPage() {
               </div>
             ))}
             {platforms.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center py-2">No platforms</p>
+              <p className="text-xs text-muted-foreground text-center py-2">No platforms added yet</p>
             )}
           </CardContent>
         </Card>
       </div>
 
-      <p className="text-xs text-muted-foreground text-center mt-8">SeriesTracker v2.0 — 100% Offline</p>
+      <p className="text-xs text-muted-foreground text-center mt-8">SeriesTracker v2.1 — 100% Offline</p>
     </div>
   );
 }
