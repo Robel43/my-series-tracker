@@ -90,8 +90,14 @@ export default function Dashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3">
-        {stats.map((s) => (
-          <Card key={s.label} className="border-0 shadow-sm overflow-hidden relative">
+        {stats.map((s, i) => (
+          <Card
+            key={s.label}
+            className={cn(
+              'border-0 shadow-sm overflow-hidden relative',
+              i === stats.length - 1 && stats.length % 2 === 1 && 'col-span-2'
+            )}
+          >
             <div className={`absolute inset-0 bg-gradient-to-br ${s.gradient} pointer-events-none`} />
             <CardContent className="flex items-center gap-3 p-4 relative">
               <div className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-card/80 backdrop-blur-sm shadow-sm ${s.iconColor}`}>
