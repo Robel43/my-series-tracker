@@ -216,7 +216,19 @@ export default function AddEditEntry() {
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Next Season Release</Label>
+                  <Label className="text-xs">Episodes per Season (optional)</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    placeholder="e.g. 10"
+                    {...form.register('episodesPerSeason', { setValueAs: v => v === '' ? null : Number(v) })}
+                    className={cn('bg-secondary/50 border-0', fieldError('episodesPerSeason') && 'ring-2 ring-destructive')}
+                  />
+                  <p className="text-[10px] text-muted-foreground">Used by the +1 Episode quick action to roll over seasons automatically.</p>
+                  {fieldError('episodesPerSeason') && <p className="text-[10px] text-destructive">{fieldError('episodesPerSeason')}</p>}
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Next Release Date</Label>
                   <Controller
                     control={form.control}
                     name="nextReleaseDate"
@@ -225,7 +237,7 @@ export default function AddEditEntry() {
                         <PopoverTrigger asChild>
                           <Button type="button" variant="outline" className={cn('w-full justify-start text-left font-normal bg-secondary/50 border-0', !field.value && 'text-muted-foreground')}>
                             <CalendarIcon className="mr-2 h-4 w-4" />
-                            {field.value ? format(field.value, 'PPP') : 'Pick a date'}
+                            {field.value ? format(field.value, 'PPP') : 'Select next release date'}
                           </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0" align="start">
