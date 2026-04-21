@@ -18,6 +18,7 @@ export interface Entry {
   totalSeasons?: number;
   currentSeason?: number;
   currentEpisode?: number;
+  episodesPerSeason?: number;
   nextReleaseDate?: Date;
   notificationId?: number;
 }

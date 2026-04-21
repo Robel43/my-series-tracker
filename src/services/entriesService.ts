@@ -112,64 +112,47 @@ export async function quickStatusChange(id: number, newStatus: EntryStatus): Pro
   await updateEntry(id, { status: newStatus });
 }
 
-export async function incrementEpisode(id: number): Promise<void> {
+/**
+ * Smart episode increment for series.
+ * - Increments currentEpisode.
+ * - If currentEpisode would exceed episodesPerSeason and there is a next
+ *   season available, advances to next season and resets episode to 1.
+ * - If on the final season's final episode, automatically marks Completed.
+ * Returns flags so the UI can surface friendly toasts.
+ */
+export async function incrementEpisode(
+  id: number
+): Promise<{ completed: boolean; seasonChanged: boolean }> {
   const entry = await db.entries.get(id);
-  if (!entry || entry.type !== 'series') return;
-
-  const currentSeason = entry.currentSeason || 1;
-  const currentEpisode = entry.currentEpisode || 0;
-  const totalSeasons = entry.totalSeasons;
-  // Episodes-per-season is unknown in the schema, so we treat the user's
-  // configured "currentEpisode" as a free-form counter per season. The season
-  // rollover only triggers when the user explicitly edits the entry. The
-  // auto-complete kicks in only when we're already on the final season AND
-  // the user has flagged completion via reaching a sentinel — to keep
-  // behavior safe and predictable we just increment the counter and, when
-  // the entry is on its declared final season with currentEpisode going
-  // beyond a typical episode threshold, we leave promotion to the user.
-  const updates: Partial<Entry> = {
-    currentEpisode: currentEpisode + 1,
-    currentSeason,
-  };
-
-  // Auto-complete: if the user is already on the final declared season
-  // and we have no more seasons to go to, mark as completed only when
-  // the user is intentionally past their last tracked episode.
-  // We keep this conservative: only auto-complete when totalSeasons exists
-  // and currentSeason equals totalSeasons — the user can also use the
-  // explicit "Mark completed" quick action.
-  if (totalSeasons && currentSeason >= totalSeasons && entry.status !== 'completed') {
-    // Don't force completion on a single +1; let the user decide.
-    // (Season-rollover logic intentionally omitted: episode counts per
-    // season are not stored, so we cannot safely roll seasons here.)
+  if (!entry || entry.type !== 'series') {
+    return { completed: false, seasonChanged: false };
   }
+
+  let currentSeason = entry.currentSeason || 1;
+  let currentEpisode = (entry.currentEpisode || 0) + 1;
+  const epsPerSeason = entry.episodesPerSeason;
+  const totalSeasons = entry.totalSeasons;
+
+  let seasonChanged = false;
+  let completed = false;
+
+  if (epsPerSeason && currentEpisode > epsPerSeason) {
+    // We've gone past the last episode of the current season.
+    if (totalSeasons && currentSeason >= totalSeasons) {
+      // Final season finished -> mark completed, clamp episode at last.
+      currentEpisode = epsPerSeason;
+      completed = true;
+    } else {
+      // Roll over to next season, episode 1.
+      currentSeason += 1;
+      currentEpisode = 1;
+      seasonChanged = true;
+    }
+  }
+
+  const updates: Partial<Entry> = { currentSeason, currentEpisode };
+  if (completed) updates.status = 'completed';
 
   await updateEntry(id, updates);
-}
-
-/**
- * Smart "+1 episode" action used by the watch list quick action.
- * - Increments the episode counter
- * - When the user explicitly bumps past the last season's last episode
- *   AND we're on the final season, mark the series as completed.
- * - Promotes to next season when the caller passes an explicit
- *   `episodesPerSeason` hint (currently unused; reserved for future).
- */
-export async function smartNextEpisode(id: number): Promise<{ completed: boolean; seasonChanged: boolean }> {
-  const entry = await db.entries.get(id);
-  if (!entry || entry.type !== 'series') return { completed: false, seasonChanged: false };
-
-  const currentSeason = entry.currentSeason || 1;
-  const currentEpisode = (entry.currentEpisode || 0) + 1;
-  const totalSeasons = entry.totalSeasons;
-
-  // If on the final declared season and the user bumps past episode 999,
-  // mark completed. Otherwise, simply increment.
-  if (totalSeasons && currentSeason >= totalSeasons && currentEpisode > 999) {
-    await updateEntry(id, { status: 'completed', currentEpisode, currentSeason });
-    return { completed: true, seasonChanged: false };
-  }
-
-  await updateEntry(id, { currentEpisode, currentSeason });
-  return { completed: false, seasonChanged: false };
+  return { completed, seasonChanged };
 }
