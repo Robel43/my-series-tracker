@@ -112,8 +112,47 @@ export async function quickStatusChange(id: number, newStatus: EntryStatus): Pro
   await updateEntry(id, { status: newStatus });
 }
 
-export async function incrementEpisode(id: number): Promise<void> {
+/**
+ * Smart episode increment for series.
+ * - Increments currentEpisode.
+ * - If currentEpisode would exceed episodesPerSeason and there is a next
+ *   season available, advances to next season and resets episode to 1.
+ * - If on the final season's final episode, automatically marks Completed.
+ * Returns flags so the UI can surface friendly toasts.
+ */
+export async function incrementEpisode(
+  id: number
+): Promise<{ completed: boolean; seasonChanged: boolean }> {
   const entry = await db.entries.get(id);
-  if (!entry || entry.type !== 'series') return;
-  await updateEntry(id, { currentEpisode: (entry.currentEpisode || 0) + 1 });
+  if (!entry || entry.type !== 'series') {
+    return { completed: false, seasonChanged: false };
+  }
+
+  let currentSeason = entry.currentSeason || 1;
+  let currentEpisode = (entry.currentEpisode || 0) + 1;
+  const epsPerSeason = entry.episodesPerSeason;
+  const totalSeasons = entry.totalSeasons;
+
+  let seasonChanged = false;
+  let completed = false;
+
+  if (epsPerSeason && currentEpisode > epsPerSeason) {
+    // We've gone past the last episode of the current season.
+    if (totalSeasons && currentSeason >= totalSeasons) {
+      // Final season finished -> mark completed, clamp episode at last.
+      currentEpisode = epsPerSeason;
+      completed = true;
+    } else {
+      // Roll over to next season, episode 1.
+      currentSeason += 1;
+      currentEpisode = 1;
+      seasonChanged = true;
+    }
+  }
+
+  const updates: Partial<Entry> = { currentSeason, currentEpisode };
+  if (completed) updates.status = 'completed';
+
+  await updateEntry(id, updates);
+  return { completed, seasonChanged };
 }

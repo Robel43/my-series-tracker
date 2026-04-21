@@ -46,8 +46,14 @@ export default function WatchList() {
 
   const handleIncrementEp = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
-    await incrementEpisode(id);
-    toast.success('Episode incremented');
+    const result = await incrementEpisode(id);
+    if (result.completed) {
+      toast.success('Series completed! 🎉');
+    } else if (result.seasonChanged) {
+      toast.success('Next season started');
+    } else {
+      toast.success('+1 episode');
+    }
   };
 
   return (

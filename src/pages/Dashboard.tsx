@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor
+  Clapperboard, Monitor, Target
 } from 'lucide-react';
 import { format, differenceInDays } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -63,7 +63,8 @@ export default function Dashboard() {
     { label: 'Series', value: data.totalSeries, icon: Monitor, gradient: 'from-violet-500/20 to-violet-600/5', iconColor: 'text-violet-500' },
     { label: 'Avg Rating', value: data.avgRating, icon: Star, gradient: 'from-amber-500/20 to-amber-600/5', iconColor: 'text-amber-500' },
     { label: 'Completed', value: data.totalCompleted, icon: CheckCircle2, gradient: 'from-primary/20 to-primary/5', iconColor: 'text-primary' },
-  ], [data.totalMovies, data.totalSeries, data.avgRating, data.totalCompleted]);
+    { label: 'Completion', value: data.completionRate, icon: Target, gradient: 'from-emerald-500/20 to-emerald-600/5', iconColor: 'text-emerald-500' },
+  ], [data.totalMovies, data.totalSeries, data.avgRating, data.totalCompleted, data.completionRate]);
 
   const statusFilterOptions: { key: StatusFilterType; label: string; icon: React.ElementType }[] = [
     { key: 'all', label: 'All', icon: Layers },
@@ -89,8 +90,14 @@ export default function Dashboard() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3">
-        {stats.map((s) => (
-          <Card key={s.label} className="border-0 shadow-sm overflow-hidden relative">
+        {stats.map((s, i) => (
+          <Card
+            key={s.label}
+            className={cn(
+              'border-0 shadow-sm overflow-hidden relative',
+              i === stats.length - 1 && stats.length % 2 === 1 && 'col-span-2'
+            )}
+          >
             <div className={`absolute inset-0 bg-gradient-to-br ${s.gradient} pointer-events-none`} />
             <CardContent className="flex items-center gap-3 p-4 relative">
               <div className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-card/80 backdrop-blur-sm shadow-sm ${s.iconColor}`}>
@@ -175,9 +182,23 @@ export default function Dashboard() {
           </div>
           <div className="space-y-2">
             {data.continueWatching.map((entry) => {
-              const progress = entry.totalSeasons && entry.currentSeason
-                ? (entry.currentSeason / entry.totalSeasons) * 100
-                : 0;
+              // Prefer fine-grained episode progress when episodesPerSeason
+              // is known. Fall back to season-level progress otherwise.
+              const eps = entry.episodesPerSeason;
+              const total = entry.totalSeasons;
+              const cs = entry.currentSeason || 1;
+              const ce = entry.currentEpisode || 0;
+              let progress = 0;
+              let progressLabel = '';
+              if (total && eps) {
+                const watched = (cs - 1) * eps + ce;
+                const grand = total * eps;
+                progress = grand ? Math.min(100, (watched / grand) * 100) : 0;
+                progressLabel = `${watched}/${grand} ep`;
+              } else if (total) {
+                progress = (cs / total) * 100;
+                progressLabel = `S${cs}/${total}`;
+              }
               return (
                 <Card key={entry.id} className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform" onClick={() => navigate(`/edit/${entry.id}`)}>
                   <CardContent className="p-3">
@@ -188,13 +209,14 @@ export default function Dashboard() {
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold truncate">{entry.title}</p>
                         <p className="text-xs text-muted-foreground">
-                          Season {entry.currentSeason} · Episode {entry.currentEpisode || '?'}
+                          Season {cs} · Episode {ce || '?'}
+                          {progress > 0 && <span className="ml-1 text-primary font-medium">· {Math.round(progress)}%</span>}
                         </p>
-                        {entry.totalSeasons && (
+                        {total && (
                           <div className="flex items-center gap-2 mt-1.5">
                             <Progress value={progress} className="h-1.5 flex-1" />
                             <span className="text-[10px] text-muted-foreground shrink-0 tabular-nums">
-                              {entry.currentSeason}/{entry.totalSeasons}
+                              {progressLabel}
                             </span>
                           </div>
                         )}

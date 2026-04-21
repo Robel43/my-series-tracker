@@ -18,6 +18,7 @@ export interface Entry {
   totalSeasons?: number;
   currentSeason?: number;
   currentEpisode?: number;
+  episodesPerSeason?: number;
   nextReleaseDate?: Date;
   notificationId?: number;
 }
@@ -49,6 +50,13 @@ class SeriesTrackerDB extends Dexie {
           entry.completedAt = entry.dateAdded || new Date();
         }
       });
+    });
+
+    // v3: add episodesPerSeason for smart episode rollover.
+    // No index changes; no data migration needed (field is optional).
+    this.version(3).stores({
+      entries: '++id, title, type, status, platform, rating, dateAdded, updatedAt, completedAt',
+      platforms: '++id, &name',
     });
   }
 }
