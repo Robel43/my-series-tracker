@@ -20,6 +20,7 @@ import {
   AlertTriangle, Bell, RefreshCw, Merge,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
