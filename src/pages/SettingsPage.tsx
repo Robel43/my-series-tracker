@@ -167,28 +167,33 @@ export default function SettingsPage() {
             </div>
 
             {/* Per-reminder options */}
-            <div className={cn('space-y-3 pl-8 transition-opacity', !notifEnabled && 'opacity-40 pointer-events-none')}>
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-normal">Remind on release day</Label>
+            <div
+              className={cn(
+                'space-y-3 rounded-lg border border-border/50 bg-secondary/40 p-3 transition-opacity',
+                !notifEnabled && 'opacity-40 pointer-events-none',
+              )}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <Label className="text-sm font-medium">Remind on release day</Label>
                 <Switch
                   checked={reminderPrefs.releaseDay}
                   onCheckedChange={(v) => updatePrefs({ releaseDay: v })}
                 />
               </div>
-              <div className="flex items-center justify-between">
-                <Label className="text-xs font-normal">Remind 1 day before release</Label>
+              <div className="flex items-center justify-between gap-3">
+                <Label className="text-sm font-medium">Remind 1 day before release</Label>
                 <Switch
                   checked={reminderPrefs.dayBefore}
                   onCheckedChange={(v) => updatePrefs({ dayBefore: v })}
                 />
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <Label className="text-xs font-normal flex-1">Inactive watching reminder</Label>
+              <div className="flex items-center justify-between gap-3">
+                <Label className="text-sm font-medium flex-1">Inactive watching reminder</Label>
                 <Select
                   value={String(reminderPrefs.inactiveDays)}
                   onValueChange={(v) => updatePrefs({ inactiveDays: Number(v) })}
                 >
-                  <SelectTrigger className="w-28 h-8 text-xs bg-secondary border-0">
+                  <SelectTrigger className="w-32 h-8 text-xs bg-background border-0">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
