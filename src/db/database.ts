@@ -51,6 +51,13 @@ class SeriesTrackerDB extends Dexie {
         }
       });
     });
+
+    // v3: add episodesPerSeason for smart episode rollover.
+    // No index changes; no data migration needed (field is optional).
+    this.version(3).stores({
+      entries: '++id, title, type, status, platform, rating, dateAdded, updatedAt, completedAt',
+      platforms: '++id, &name',
+    });
   }
 }
 
