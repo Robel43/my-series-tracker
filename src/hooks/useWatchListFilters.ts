@@ -1,9 +1,11 @@
 import { useState, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Entry, type EntryStatus } from '@/db/database';
+import { isFuture } from 'date-fns';
 
 export type TypeFilter = 'all' | 'movie' | 'series';
 export type SortOption = 'newest' | 'oldest' | 'highest_rated' | 'title_az';
+export type QuickFilter = 'all' | 'unfinished' | 'watching' | 'upcoming';
 
 export function useWatchListFilters() {
   const [search, setSearch] = useState('');
@@ -11,6 +13,7 @@ export function useWatchListFilters() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [platformFilter, setPlatformFilter] = useState<string>('all');
   const [sort, setSort] = useState<SortOption>('newest');
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
 
   const entries = useLiveQuery(() => db.entries.toArray()) ?? [];
   const platforms = useLiveQuery(() => db.platforms.toArray()) ?? [];
@@ -23,6 +26,13 @@ export function useWatchListFilters() {
         if (typeFilter !== 'all' && e.type !== typeFilter) return false;
         if (statusFilter !== 'all' && e.status !== statusFilter) return false;
         if (platformFilter !== 'all' && e.platform !== platformFilter) return false;
+        if (quickFilter === 'unfinished') {
+          if (e.status === 'completed' || e.status === 'dropped') return false;
+        } else if (quickFilter === 'watching') {
+          if (e.status !== 'watching') return false;
+        } else if (quickFilter === 'upcoming') {
+          if (!e.nextReleaseDate || !isFuture(new Date(e.nextReleaseDate))) return false;
+        }
         return true;
       })
       .sort((a, b) => {
@@ -31,7 +41,7 @@ export function useWatchListFilters() {
         if (sort === 'title_az') return a.title.localeCompare(b.title);
         return b.rating - a.rating;
       });
-  }, [entries, search, typeFilter, statusFilter, platformFilter, sort]);
+  }, [entries, search, typeFilter, statusFilter, platformFilter, sort, quickFilter]);
 
   return {
     search, setSearch,
@@ -39,6 +49,7 @@ export function useWatchListFilters() {
     statusFilter, setStatusFilter,
     platformFilter, setPlatformFilter,
     sort, setSort,
+    quickFilter, setQuickFilter,
     entries,
     filtered,
     platforms,
