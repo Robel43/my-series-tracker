@@ -10,7 +10,8 @@ import {
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
   Clapperboard, Monitor, Target
 } from 'lucide-react';
-import { format, differenceInDays } from 'date-fns';
+import { differenceInDays } from 'date-fns';
+import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
 
 const statusIcons: Record<EntryStatus, React.ElementType> = {
@@ -251,7 +252,7 @@ export default function Dashboard() {
                       </div>
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate">{entry.title}</p>
-                        <p className="text-xs text-muted-foreground">{format(new Date(entry.nextReleaseDate!), 'MMM d, yyyy')}</p>
+                        <p className="text-xs text-muted-foreground">{friendlyDate(entry.nextReleaseDate!)}</p>
                       </div>
                     </div>
                     <Badge

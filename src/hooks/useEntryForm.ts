@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type EntryType, type EntryStatus } from '@/db/database';
 import { createEntry, updateEntry, deleteEntry } from '@/services/entriesService';
-import { scheduleReleaseReminder, cancelReminder } from '@/services/notificationsService';
+import { scheduleReleaseReminder, cancelReminder, cancelEntryReminders } from '@/services/notificationsService';
 import { z } from 'zod';
 import { toast } from 'sonner';
 
@@ -103,8 +103,8 @@ export function useEntryForm(editId?: string) {
         const updated = await db.entries.get(Number(editId));
         if (updated?.nextReleaseDate) {
           await scheduleReleaseReminder(updated);
-        } else if (existingEntry?.notificationId) {
-          await cancelReminder(existingEntry.notificationId);
+        } else if (existingEntry?.id) {
+          await cancelEntryReminders(existingEntry.id);
         }
         toast.success('Entry updated');
       } else {
@@ -125,9 +125,7 @@ export function useEntryForm(editId?: string) {
   const handleDelete = useCallback(async (): Promise<boolean> => {
     if (!isEdit) return false;
     try {
-      if (existingEntry?.notificationId) {
-        await cancelReminder(existingEntry.notificationId);
-      }
+      if (existingEntry?.id) await cancelEntryReminders(existingEntry.id);
       await deleteEntry(Number(editId));
       toast.success('Entry deleted');
       return true;

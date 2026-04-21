@@ -6,6 +6,7 @@ import { renamePlatform, deletePlatform, mergePlatforms } from '@/services/platf
 import { exportData, importData, downloadJson, triggerFileInput, type ImportMode } from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
+  getReminderPrefs, setReminderPrefs, type ReminderPrefs,
 } from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -19,6 +20,7 @@ import {
   AlertTriangle, Bell, RefreshCw, Merge,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
@@ -31,6 +33,7 @@ export default function SettingsPage() {
   const [mergeTarget, setMergeTarget] = useState('');
   const [notifEnabled, setNotifEnabled] = useState(areNotificationsEnabled);
   const [rescheduling, setRescheduling] = useState(false);
+  const [reminderPrefs, setReminderPrefsState] = useState<ReminderPrefs>(getReminderPrefs);
 
   const handleExport = async () => {
     try {
@@ -103,6 +106,12 @@ export default function SettingsPage() {
     toast.success(enabled ? 'Notifications enabled' : 'Notifications disabled');
   };
 
+  const updatePrefs = (patch: Partial<ReminderPrefs>) => {
+    const next = { ...reminderPrefs, ...patch };
+    setReminderPrefs(patch);
+    setReminderPrefsState(next);
+  };
+
   const handleReschedule = async () => {
     setRescheduling(true);
     try {
@@ -151,11 +160,48 @@ export default function SettingsPage() {
                 <Bell className="h-5 w-5 text-primary" />
                 <div>
                   <Label className="text-sm font-medium">Release Reminders</Label>
-                  <p className="text-[11px] text-muted-foreground">Get notified before new seasons</p>
+                  <p className="text-[11px] text-muted-foreground">Get notified about upcoming releases</p>
                 </div>
               </div>
               <Switch checked={notifEnabled} onCheckedChange={handleToggleNotifications} />
             </div>
+
+            {/* Per-reminder options */}
+            <div className={cn('space-y-3 pl-8 transition-opacity', !notifEnabled && 'opacity-40 pointer-events-none')}>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-normal">Remind on release day</Label>
+                <Switch
+                  checked={reminderPrefs.releaseDay}
+                  onCheckedChange={(v) => updatePrefs({ releaseDay: v })}
+                />
+              </div>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-normal">Remind 1 day before release</Label>
+                <Switch
+                  checked={reminderPrefs.dayBefore}
+                  onCheckedChange={(v) => updatePrefs({ dayBefore: v })}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs font-normal flex-1">Inactive watching reminder</Label>
+                <Select
+                  value={String(reminderPrefs.inactiveDays)}
+                  onValueChange={(v) => updatePrefs({ inactiveDays: Number(v) })}
+                >
+                  <SelectTrigger className="w-28 h-8 text-xs bg-secondary border-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Off</SelectItem>
+                    <SelectItem value="3">After 3 days</SelectItem>
+                    <SelectItem value="7">After 7 days</SelectItem>
+                    <SelectItem value="14">After 14 days</SelectItem>
+                    <SelectItem value="30">After 30 days</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
             <Button
               variant="outline"
               size="sm"
@@ -166,6 +212,11 @@ export default function SettingsPage() {
               <RefreshCw className={`h-4 w-4 text-primary ${rescheduling ? 'animate-spin' : ''}`} />
               {rescheduling ? 'Rescheduling...' : 'Rebuild All Reminders'}
             </Button>
+
+            <p className="text-[10px] text-muted-foreground leading-relaxed">
+              Notifications work best inside the installed mobile app. On the web they may be unavailable
+              or require permission. If permission is denied, reminders will silently skip.
+            </p>
           </CardContent>
         </Card>
       </div>
