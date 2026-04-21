@@ -1,13 +1,20 @@
 import { useNavigate } from 'react-router-dom';
 import { useWatchListFilters } from '@/hooks/useWatchListFilters';
 import { STATUS_LABELS, type EntryStatus } from '@/db/database';
-import { quickStatusChange, incrementEpisode } from '@/services/entriesService';
+import { quickStatusChange, incrementEpisode, deleteEntry } from '@/services/entriesService';
+import { cancelEntryReminders } from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward } from 'lucide-react';
-import { format } from 'date-fns';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import {
+  Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
+  Pause, Trash2, Pencil,
+} from 'lucide-react';
+import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -19,6 +26,13 @@ const statusColors: Record<EntryStatus, string> = {
   on_hold: 'bg-amber-500/15 text-amber-600 border-amber-500/20',
 };
 
+const QUICK_FILTERS = [
+  { key: 'all', label: 'All' },
+  { key: 'unfinished', label: 'Unfinished' },
+  { key: 'watching', label: 'Watching' },
+  { key: 'upcoming', label: 'Upcoming' },
+] as const;
+
 export default function WatchList() {
   const navigate = useNavigate();
   const {
@@ -27,40 +41,46 @@ export default function WatchList() {
     statusFilter, setStatusFilter,
     platformFilter, setPlatformFilter,
     sort, setSort,
+    quickFilter, setQuickFilter,
     entries,
     filtered,
     platforms,
   } = useWatchListFilters();
 
-  const handleQuickComplete = async (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
+  const handleQuickComplete = async (id: number) => {
     await quickStatusChange(id, 'completed');
     toast.success('Marked as completed');
   };
 
-  const handleQuickWatch = async (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
+  const handleQuickWatch = async (id: number) => {
     await quickStatusChange(id, 'watching');
     toast.success('Moved to watching');
   };
 
-  const handleIncrementEp = async (e: React.MouseEvent, id: number) => {
-    e.stopPropagation();
+  const handleQuickHold = async (id: number) => {
+    await quickStatusChange(id, 'on_hold');
+    toast.success('Moved to on hold');
+  };
+
+  const handleIncrementEp = async (id: number) => {
     const result = await incrementEpisode(id);
-    if (result.completed) {
-      toast.success('Series completed! 🎉');
-    } else if (result.seasonChanged) {
-      toast.success('Next season started');
-    } else {
-      toast.success('+1 episode');
-    }
+    if (result.completed) toast.success('Series completed! 🎉');
+    else if (result.seasonChanged) toast.success('Next season started');
+    else toast.success('+1 episode');
+  };
+
+  const handleDelete = async (id: number, title: string) => {
+    if (!confirm(`Delete "${title}"?`)) return;
+    await cancelEntryReminders(id);
+    await deleteEntry(id);
+    toast.success('Entry deleted');
   };
 
   return (
     <div className="px-4 pb-24 pt-6">
       <h1 className="text-2xl font-bold mb-4">Watch List</h1>
 
-      {/* Search — now searches notes too */}
+      {/* Search */}
       <div className="relative mb-3">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -71,6 +91,24 @@ export default function WatchList() {
         />
       </div>
 
+      {/* Quick filter chips */}
+      <div className="flex gap-2 mb-3 overflow-x-auto pb-1">
+        {QUICK_FILTERS.map((q) => (
+          <button
+            key={q.key}
+            onClick={() => setQuickFilter(q.key)}
+            className={cn(
+              'rounded-full px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap',
+              quickFilter === q.key
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-card text-muted-foreground border border-border/60'
+            )}
+          >
+            {q.label}
+          </button>
+        ))}
+      </div>
+
       {/* Type filter chips */}
       <div className="flex gap-2 mb-3 overflow-x-auto">
         {(['all', 'movie', 'series'] as const).map((t) => (
@@ -79,10 +117,10 @@ export default function WatchList() {
             onClick={() => setTypeFilter(t)}
             className={cn(
               'rounded-full px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap',
-              typeFilter === t ? 'bg-primary text-primary-foreground' : 'bg-secondary text-secondary-foreground'
+              typeFilter === t ? 'bg-secondary text-secondary-foreground ring-1 ring-primary/30' : 'bg-secondary/60 text-muted-foreground'
             )}
           >
-            {t === 'all' ? 'All' : t === 'movie' ? 'Movies' : 'Series'}
+            {t === 'all' ? 'All Types' : t === 'movie' ? 'Movies' : 'Series'}
           </button>
         ))}
       </div>
@@ -139,14 +177,14 @@ export default function WatchList() {
           >
             <CardContent className="p-3">
               <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-3 min-w-0">
+                <div className="flex items-start gap-3 min-w-0 flex-1">
                   <div className={cn(
                     'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
                     entry.type === 'movie' ? 'bg-blue-500/10 text-blue-500' : 'bg-violet-500/10 text-violet-500'
                   )}>
                     {entry.type === 'movie' ? <Film className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold truncate">{entry.title}</p>
                     <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                       <Badge variant="outline" className={cn('text-[10px] px-1.5 py-0', statusColors[entry.status])}>
@@ -165,7 +203,7 @@ export default function WatchList() {
                     {entry.nextReleaseDate && (
                       <div className="flex items-center gap-1 mt-1 text-[10px] text-primary">
                         <Calendar className="h-3 w-3" />
-                        {format(new Date(entry.nextReleaseDate), 'MMM d, yyyy')}
+                        {friendlyDate(entry.nextReleaseDate)}
                       </div>
                     )}
                   </div>
@@ -177,35 +215,62 @@ export default function WatchList() {
                       <span className="text-xs font-bold">{entry.rating}</span>
                     </div>
                   )}
-                  {/* Quick actions */}
                   <div className="flex items-center gap-1">
-                    {entry.status === 'plan_to_watch' && (
-                      <button
-                        onClick={(e) => handleQuickWatch(e, entry.id!)}
-                        className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 transition-colors"
-                        title="Start watching"
-                      >
-                        <Play className="h-3 w-3" />
-                      </button>
-                    )}
+                    {/* Inline shortcut: +1 ep for series watching */}
                     {entry.status === 'watching' && entry.type === 'series' && (
                       <button
-                        onClick={(e) => handleIncrementEp(e, entry.id!)}
-                        className="flex h-6 w-6 items-center justify-center rounded-md bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 transition-colors"
-                        title="Next episode"
+                        onClick={(e) => { e.stopPropagation(); handleIncrementEp(entry.id!); }}
+                        className="flex h-7 w-7 items-center justify-center rounded-md bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 transition-colors"
+                        title="+1 Episode"
                       >
-                        <SkipForward className="h-3 w-3" />
+                        <SkipForward className="h-3.5 w-3.5" />
                       </button>
                     )}
-                    {entry.status !== 'completed' && (
-                      <button
-                        onClick={(e) => handleQuickComplete(e, entry.id!)}
-                        className="flex h-6 w-6 items-center justify-center rounded-md bg-primary/10 text-primary hover:bg-primary/20 transition-colors"
-                        title="Mark completed"
-                      >
-                        <CheckCircle2 className="h-3 w-3" />
-                      </button>
-                    )}
+
+                    {/* Compact action menu */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          onClick={(e) => e.stopPropagation()}
+                          className="flex h-7 w-7 items-center justify-center rounded-md bg-secondary/60 text-muted-foreground hover:bg-secondary transition-colors"
+                          title="More actions"
+                        >
+                          <MoreVertical className="h-3.5 w-3.5" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-44" onClick={(e) => e.stopPropagation()}>
+                        <DropdownMenuItem onSelect={() => navigate(`/edit/${entry.id}`)}>
+                          <Pencil className="h-4 w-4 mr-2" /> Edit
+                        </DropdownMenuItem>
+                        {entry.type === 'series' && entry.status === 'watching' && (
+                          <DropdownMenuItem onSelect={() => handleIncrementEp(entry.id!)}>
+                            <SkipForward className="h-4 w-4 mr-2" /> +1 Episode
+                          </DropdownMenuItem>
+                        )}
+                        {entry.status !== 'watching' && (
+                          <DropdownMenuItem onSelect={() => handleQuickWatch(entry.id!)}>
+                            <Play className="h-4 w-4 mr-2" /> Continue Watching
+                          </DropdownMenuItem>
+                        )}
+                        {entry.status !== 'completed' && (
+                          <DropdownMenuItem onSelect={() => handleQuickComplete(entry.id!)}>
+                            <CheckCircle2 className="h-4 w-4 mr-2" /> Mark Completed
+                          </DropdownMenuItem>
+                        )}
+                        {entry.status !== 'on_hold' && (
+                          <DropdownMenuItem onSelect={() => handleQuickHold(entry.id!)}>
+                            <Pause className="h-4 w-4 mr-2" /> Move to On Hold
+                          </DropdownMenuItem>
+                        )}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onSelect={() => handleDelete(entry.id!, entry.title)}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" /> Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
               </div>
