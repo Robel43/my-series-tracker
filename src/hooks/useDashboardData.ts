@@ -11,6 +11,7 @@ export interface DashboardData {
   totalSeries: number;
   totalCompleted: number;
   avgRating: string;
+  completionRate: string;
   watching: Entry[];
   statusCounts: Record<EntryStatus, number>;
   statusTotal: number;
@@ -34,6 +35,11 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       ? (rated.reduce((s, e) => s + e.rating, 0) / rated.length).toFixed(1)
       : '—';
 
+    // Completion rate: completed / total entries
+    const completionRate = entries.length
+      ? `${Math.round((totalCompleted / entries.length) * 100)}%`
+      : '—';
+
     // Status breakdown filtered by type
     const statusEntries = statusView === 'all' ? entries : entries.filter(e => e.type === statusView);
     const statusCounts = {} as Record<EntryStatus, number>;
@@ -54,9 +60,18 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       .sort((a, b) => new Date(a.nextReleaseDate!).getTime() - new Date(b.nextReleaseDate!).getTime())
       .slice(0, 4);
 
-    // Continue watching
-    const continueWatching = watching
-      .filter(e => e.type === 'series' && e.currentSeason)
+    // Continue watching: only in-progress series, sorted by most recently
+    // updated. Excludes completed/dropped entries.
+    const continueWatching = entries
+      .filter(e =>
+        e.type === 'series' &&
+        e.status === 'watching' &&
+        (e.currentSeason || e.currentEpisode)
+      )
+      .sort((a, b) =>
+        new Date(b.updatedAt || b.dateAdded).getTime() -
+        new Date(a.updatedAt || a.dateAdded).getTime()
+      )
       .slice(0, 4);
 
     // Recently completed (now using completedAt)
@@ -77,6 +92,7 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       totalSeries,
       totalCompleted,
       avgRating,
+      completionRate,
       watching,
       statusCounts,
       statusTotal: statusEntries.length,
