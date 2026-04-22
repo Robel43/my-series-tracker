@@ -21,6 +21,8 @@ export interface Entry {
   episodesPerSeason?: number;
   nextReleaseDate?: Date;
   notificationId?: number;
+  // Lightweight free-form tags (e.g. Anime, Drama, Comedy).
+  tags?: string[];
 }
 
 export interface Platform {
@@ -57,6 +59,17 @@ class SeriesTrackerDB extends Dexie {
     this.version(3).stores({
       entries: '++id, title, type, status, platform, rating, dateAdded, updatedAt, completedAt',
       platforms: '++id, &name',
+    });
+
+    // v4: add tags array on entries. No index changes; tags is optional.
+    // Multi-entry index on tags for efficient tag-based filtering.
+    this.version(4).stores({
+      entries: '++id, title, type, status, platform, rating, dateAdded, updatedAt, completedAt, *tags',
+      platforms: '++id, &name',
+    }).upgrade(tx => {
+      return tx.table('entries').toCollection().modify(entry => {
+        if (!Array.isArray(entry.tags)) entry.tags = [];
+      });
     });
   }
 }

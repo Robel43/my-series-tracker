@@ -16,7 +16,9 @@ const entrySchema = z.object({
   totalSeasons: z.number().min(0).nullable().optional(),
   currentSeason: z.number().min(0).nullable().optional(),
   currentEpisode: z.number().min(0).nullable().optional(),
+  episodesPerSeason: z.number().min(0).nullable().optional(),
   nextReleaseDate: z.string().or(z.date()).nullable().optional(),
+  tags: z.array(z.string()).optional(),
 });
 
 const exportSchema = z.object({
@@ -35,10 +37,11 @@ export async function exportData(): Promise<string> {
   const platforms = await db.platforms.toArray();
 
   const data: ExportData = {
-    version: 2,
+    version: 4,
     exportedAt: new Date().toISOString(),
     entries: entries.map(({ id, notificationId, ...rest }) => ({
       ...rest,
+      tags: rest.tags ?? [],
       dateAdded: rest.dateAdded instanceof Date ? rest.dateAdded.toISOString() : String(rest.dateAdded),
       updatedAt: rest.updatedAt instanceof Date ? rest.updatedAt.toISOString() : String(rest.updatedAt || ''),
       completedAt: rest.completedAt instanceof Date ? rest.completedAt.toISOString() : rest.completedAt ? String(rest.completedAt) : null,
@@ -113,7 +116,9 @@ export async function importData(jsonString: string, mode: ImportMode): Promise<
         totalSeasons: entry.totalSeasons ?? undefined,
         currentSeason: entry.currentSeason ?? undefined,
         currentEpisode: entry.currentEpisode ?? undefined,
+        episodesPerSeason: entry.episodesPerSeason ?? undefined,
         nextReleaseDate: entry.nextReleaseDate ? new Date(entry.nextReleaseDate) : undefined,
+        tags: Array.isArray(entry.tags) ? entry.tags : [],
       };
 
       if (mode === 'merge') {

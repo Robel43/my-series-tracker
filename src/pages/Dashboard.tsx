@@ -8,11 +8,12 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor, Target
+  Clapperboard, Monitor, Target, Play
 } from 'lucide-react';
 import { differenceInDays } from 'date-fns';
 import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
+import { RatingDisplay } from '@/components/RatingDisplay';
 
 const statusIcons: Record<EntryStatus, React.ElementType> = {
   plan_to_watch: Clock,
@@ -173,14 +174,27 @@ export default function Dashboard() {
       )}
 
       {/* Continue Watching */}
-      {data.continueWatching.length > 0 && (
+      {data.entries.length > 0 && (
         <div>
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Continue Watching</h2>
-            <button onClick={() => navigate('/list')} className="text-xs text-primary font-medium flex items-center gap-0.5 hover:underline">
-              See all <ChevronRight className="h-3 w-3" />
-            </button>
+            {data.continueWatching.length > 0 && (
+              <button onClick={() => navigate('/list')} className="text-xs text-primary font-medium flex items-center gap-0.5 hover:underline">
+                See all <ChevronRight className="h-3 w-3" />
+              </button>
+            )}
           </div>
+          {data.continueWatching.length === 0 ? (
+            <Card className="border-0 shadow-sm">
+              <CardContent className="flex flex-col items-center text-center p-6">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/70 mb-2">
+                  <Play className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <p className="text-xs font-medium">Nothing in Continue Watching</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Set a series to "Watching" to see it here</p>
+              </CardContent>
+            </Card>
+          ) : (
           <div className="space-y-2">
             {data.continueWatching.map((entry) => {
               // Prefer fine-grained episode progress when episodesPerSeason
@@ -228,13 +242,25 @@ export default function Dashboard() {
               );
             })}
           </div>
+          )}
         </div>
       )}
 
       {/* Upcoming Releases */}
-      {data.upcoming.length > 0 && (
+      {data.entries.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Upcoming Releases</h2>
+          {data.upcoming.length === 0 ? (
+            <Card className="border-0 shadow-sm">
+              <CardContent className="flex flex-col items-center text-center p-6">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/70 mb-2">
+                  <CalendarClock className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <p className="text-xs font-medium">No upcoming releases</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Add a Next Release Date to a series to track it here</p>
+              </CardContent>
+            </Card>
+          ) : (
           <div className="space-y-2">
             {data.upcoming.map((entry) => {
               const daysLeft = differenceInDays(new Date(entry.nextReleaseDate!), new Date());
@@ -269,6 +295,7 @@ export default function Dashboard() {
               );
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -374,12 +401,7 @@ export default function Dashboard() {
                       <p className="text-[10px] text-muted-foreground capitalize">{entry.type}</p>
                     </div>
                   </div>
-                  {entry.rating > 0 && (
-                    <div className="flex items-center gap-1 text-amber-500 shrink-0">
-                      <Star className="h-3 w-3 fill-current" />
-                      <span className="text-xs font-semibold">{entry.rating}</span>
-                    </div>
-                  )}
+                  <RatingDisplay value={entry.rating} size="sm" className="shrink-0" />
                 </CardContent>
               </Card>
             ))}

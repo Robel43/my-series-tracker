@@ -14,9 +14,17 @@ export function useWatchListFilters() {
   const [platformFilter, setPlatformFilter] = useState<string>('all');
   const [sort, setSort] = useState<SortOption>('newest');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
+  const [tagFilter, setTagFilter] = useState<string>('all');
 
   const entries = useLiveQuery(() => db.entries.toArray()) ?? [];
   const platforms = useLiveQuery(() => db.platforms.toArray()) ?? [];
+
+  // All unique tags currently in use, sorted alphabetically.
+  const allTags = useMemo(() => {
+    const set = new Set<string>();
+    entries.forEach((e) => (e.tags ?? []).forEach((t) => set.add(t)));
+    return [...set].sort();
+  }, [entries]);
 
   const filtered = useMemo(() => {
     const searchLower = search.toLowerCase();
@@ -26,6 +34,10 @@ export function useWatchListFilters() {
         if (typeFilter !== 'all' && e.type !== typeFilter) return false;
         if (statusFilter !== 'all' && e.status !== statusFilter) return false;
         if (platformFilter !== 'all' && e.platform !== platformFilter) return false;
+        if (tagFilter !== 'all') {
+          const tags = e.tags ?? [];
+          if (!tags.includes(tagFilter)) return false;
+        }
         if (quickFilter === 'unfinished') {
           if (e.status === 'completed' || e.status === 'dropped') return false;
         } else if (quickFilter === 'watching') {
@@ -41,7 +53,7 @@ export function useWatchListFilters() {
         if (sort === 'title_az') return a.title.localeCompare(b.title);
         return b.rating - a.rating;
       });
-  }, [entries, search, typeFilter, statusFilter, platformFilter, sort, quickFilter]);
+  }, [entries, search, typeFilter, statusFilter, platformFilter, sort, quickFilter, tagFilter]);
 
   return {
     search, setSearch,
@@ -50,6 +62,8 @@ export function useWatchListFilters() {
     platformFilter, setPlatformFilter,
     sort, setSort,
     quickFilter, setQuickFilter,
+    tagFilter, setTagFilter,
+    allTags,
     entries,
     filtered,
     platforms,

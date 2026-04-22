@@ -12,11 +12,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
-  Pause, Trash2, Pencil,
+  Pause, Trash2, Pencil, Tag,
 } from 'lucide-react';
 import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { RatingDisplay } from '@/components/RatingDisplay';
 
 const statusColors: Record<EntryStatus, string> = {
   plan_to_watch: 'bg-info/15 text-info border-info/20',
@@ -42,6 +43,8 @@ export default function WatchList() {
     platformFilter, setPlatformFilter,
     sort, setSort,
     quickFilter, setQuickFilter,
+    tagFilter, setTagFilter,
+    allTags,
     entries,
     filtered,
     platforms,
@@ -162,6 +165,37 @@ export default function WatchList() {
         </Select>
       </div>
 
+      {/* Tag filter chips (only shown when entries actually have tags) */}
+      {allTags.length > 0 && (
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
+          <button
+            onClick={() => setTagFilter('all')}
+            className={cn(
+              'rounded-full px-3 py-1 text-[11px] font-medium transition-colors whitespace-nowrap inline-flex items-center gap-1',
+              tagFilter === 'all'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-card text-muted-foreground border border-border/60'
+            )}
+          >
+            <Tag className="h-3 w-3" /> All tags
+          </button>
+          {allTags.map((t) => (
+            <button
+              key={t}
+              onClick={() => setTagFilter(t)}
+              className={cn(
+                'rounded-full px-3 py-1 text-[11px] font-medium transition-colors whitespace-nowrap',
+                tagFilter === t
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-card text-muted-foreground border border-border/60'
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Results count */}
       {entries.length > 0 && (
         <p className="text-[10px] text-muted-foreground mb-2">{filtered.length} of {entries.length} entries</p>
@@ -206,15 +240,22 @@ export default function WatchList() {
                         {friendlyDate(entry.nextReleaseDate)}
                       </div>
                     )}
+                    {entry.tags && entry.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {entry.tags.slice(0, 4).map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-full bg-secondary/70 text-muted-foreground px-1.5 py-0 text-[9px] font-medium"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  {entry.rating > 0 && (
-                    <div className="flex items-center gap-1 text-amber-500">
-                      <Star className="h-3.5 w-3.5 fill-current" />
-                      <span className="text-xs font-bold">{entry.rating}</span>
-                    </div>
-                  )}
+                  <RatingDisplay value={entry.rating} size="md" />
                   <div className="flex items-center gap-1">
                     {/* Inline shortcut: +1 ep for series watching */}
                     {entry.status === 'watching' && entry.type === 'series' && (
@@ -280,15 +321,34 @@ export default function WatchList() {
       </div>
 
       {filtered.length === 0 && entries.length > 0 && (
-        <p className="text-center text-sm text-muted-foreground py-12">No matching entries</p>
+        <div className="flex flex-col items-center justify-center py-12 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary/60 mb-3">
+            <Search className="h-5 w-5 text-muted-foreground" />
+          </div>
+          <p className="text-sm font-medium mb-1">No matching entries</p>
+          <p className="text-xs text-muted-foreground mb-3">Try adjusting your filters</p>
+          <button
+            onClick={() => {
+              setSearch('');
+              setTypeFilter('all');
+              setStatusFilter('all');
+              setPlatformFilter('all');
+              setQuickFilter('all');
+              setTagFilter('all');
+            }}
+            className="text-xs text-primary font-medium hover:underline"
+          >
+            Clear filters
+          </button>
+        </div>
       )}
       {entries.length === 0 && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 mb-4">
             <Film className="h-8 w-8 text-primary" />
           </div>
-          <p className="text-sm font-medium mb-1">Your watch list is empty</p>
-          <p className="text-xs text-muted-foreground mb-4">Add a movie or series to get started</p>
+          <p className="text-sm font-medium mb-1">No shows yet</p>
+          <p className="text-xs text-muted-foreground mb-4">Tap + to add your first movie or series</p>
           <button
             onClick={() => navigate('/add')}
             className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md active:scale-95 transition-transform"
