@@ -165,6 +165,37 @@ export default function WatchList() {
         </Select>
       </div>
 
+      {/* Tag filter chips (only shown when entries actually have tags) */}
+      {allTags.length > 0 && (
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
+          <button
+            onClick={() => setTagFilter('all')}
+            className={cn(
+              'rounded-full px-3 py-1 text-[11px] font-medium transition-colors whitespace-nowrap inline-flex items-center gap-1',
+              tagFilter === 'all'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-card text-muted-foreground border border-border/60'
+            )}
+          >
+            <Tag className="h-3 w-3" /> All tags
+          </button>
+          {allTags.map((t) => (
+            <button
+              key={t}
+              onClick={() => setTagFilter(t)}
+              className={cn(
+                'rounded-full px-3 py-1 text-[11px] font-medium transition-colors whitespace-nowrap',
+                tagFilter === t
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-card text-muted-foreground border border-border/60'
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Results count */}
       {entries.length > 0 && (
         <p className="text-[10px] text-muted-foreground mb-2">{filtered.length} of {entries.length} entries</p>
@@ -209,15 +240,22 @@ export default function WatchList() {
                         {friendlyDate(entry.nextReleaseDate)}
                       </div>
                     )}
+                    {entry.tags && entry.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-1.5">
+                        {entry.tags.slice(0, 4).map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-full bg-secondary/70 text-muted-foreground px-1.5 py-0 text-[9px] font-medium"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1.5 shrink-0">
-                  {entry.rating > 0 && (
-                    <div className="flex items-center gap-1 text-amber-500">
-                      <Star className="h-3.5 w-3.5 fill-current" />
-                      <span className="text-xs font-bold">{entry.rating}</span>
-                    </div>
-                  )}
+                  <RatingDisplay value={entry.rating} size="md" />
                   <div className="flex items-center gap-1">
                     {/* Inline shortcut: +1 ep for series watching */}
                     {entry.status === 'watching' && entry.type === 'series' && (
