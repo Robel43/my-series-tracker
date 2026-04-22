@@ -247,9 +247,20 @@ export default function Dashboard() {
       )}
 
       {/* Upcoming Releases */}
-      {data.upcoming.length > 0 && (
+      {data.entries.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Upcoming Releases</h2>
+          {data.upcoming.length === 0 ? (
+            <Card className="border-0 shadow-sm">
+              <CardContent className="flex flex-col items-center text-center p-6">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/70 mb-2">
+                  <CalendarClock className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <p className="text-xs font-medium">No upcoming releases</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Add a Next Release Date to a series to track it here</p>
+              </CardContent>
+            </Card>
+          ) : (
           <div className="space-y-2">
             {data.upcoming.map((entry) => {
               const daysLeft = differenceInDays(new Date(entry.nextReleaseDate!), new Date());
@@ -284,6 +295,7 @@ export default function Dashboard() {
               );
             })}
           </div>
+          )}
         </div>
       )}
 
@@ -389,12 +401,7 @@ export default function Dashboard() {
                       <p className="text-[10px] text-muted-foreground capitalize">{entry.type}</p>
                     </div>
                   </div>
-                  {entry.rating > 0 && (
-                    <div className="flex items-center gap-1 text-amber-500 shrink-0">
-                      <Star className="h-3 w-3 fill-current" />
-                      <span className="text-xs font-semibold">{entry.rating}</span>
-                    </div>
-                  )}
+                  <RatingDisplay value={entry.rating} size="sm" className="shrink-0" />
                 </CardContent>
               </Card>
             ))}
