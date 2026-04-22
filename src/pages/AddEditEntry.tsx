@@ -16,8 +16,11 @@ import { CalendarIcon, Trash2, Save, ArrowLeft, Plus, Star } from 'lucide-react'
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Controller } from 'react-hook-form';
+import { TagInput } from '@/components/TagInput';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '@/db/database';
 
 export default function AddEditEntry() {
   const { id } = useParams();
@@ -30,6 +33,14 @@ export default function AddEditEntry() {
   const type = watch('type');
   const rating = watch('rating');
   const nextReleaseDate = watch('nextReleaseDate');
+
+  // Suggest tags already used elsewhere in the app for autocomplete chips.
+  const allEntries = useLiveQuery(() => db.entries.toArray()) ?? [];
+  const tagSuggestions = useMemo(() => {
+    const set = new Set<string>();
+    allEntries.forEach((e) => (e.tags ?? []).forEach((t) => set.add(t)));
+    return [...set].sort();
+  }, [allEntries]);
 
   const onSubmit = async (data: EntryFormData) => {
     const success = await handleSave(data);
@@ -266,6 +277,22 @@ export default function AddEditEntry() {
               className={cn('bg-card border-0 shadow-sm min-h-[80px]', fieldError('notes') && 'ring-2 ring-destructive')}
             />
             {fieldError('notes') && <p className="text-xs text-destructive">{fieldError('notes')}</p>}
+          </div>
+
+          {/* Tags */}
+          <div className="space-y-2">
+            <Label>Tags</Label>
+            <Controller
+              control={form.control}
+              name="tags"
+              render={({ field }) => (
+                <TagInput
+                  value={field.value ?? []}
+                  onChange={field.onChange}
+                  suggestions={tagSuggestions}
+                />
+              )}
+            />
           </div>
 
           {/* Actions */}
