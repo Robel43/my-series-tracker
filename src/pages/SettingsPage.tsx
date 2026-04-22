@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTheme } from '@/hooks/useTheme';
 import { db } from '@/db/database';
-import { renamePlatform, deletePlatform, mergePlatforms } from '@/services/platformsService';
+import { renamePlatform, deletePlatform, mergePlatforms, countEntriesUsingPlatform } from '@/services/platformsService';
 import { exportData, importData, downloadJson, triggerFileInput, type ImportMode } from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
@@ -16,8 +16,12 @@ import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
-  AlertTriangle, Bell, RefreshCw, Merge,
+  AlertTriangle, Bell, RefreshCw, Merge, Tv,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -34,6 +38,8 @@ export default function SettingsPage() {
   const [notifEnabled, setNotifEnabled] = useState(areNotificationsEnabled);
   const [rescheduling, setRescheduling] = useState(false);
   const [reminderPrefs, setReminderPrefsState] = useState<ReminderPrefs>(getReminderPrefs);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string; count: number } | null>(null);
+  const [reassignTo, setReassignTo] = useState<string>('__clear__');
 
   const handleExport = async () => {
     try {
@@ -72,11 +78,23 @@ export default function SettingsPage() {
     }
   };
 
-  const handleDeletePlatform = async (id: number, name: string) => {
-    if (!confirm(`Delete "${name}"? Entries using it will have their platform cleared.`)) return;
+  const openDeletePlatform = async (id: number, name: string) => {
+    const count = await countEntriesUsingPlatform(name);
+    setReassignTo('__clear__');
+    setDeleteTarget({ id, name, count });
+  };
+
+  const confirmDeletePlatform = async () => {
+    if (!deleteTarget) return;
     try {
-      await deletePlatform(id);
-      toast.success('Platform deleted');
+      const target = reassignTo === '__clear__' ? undefined : reassignTo;
+      await deletePlatform(deleteTarget.id, target);
+      toast.success(
+        target
+          ? `Deleted "${deleteTarget.name}" — entries moved to "${target}"`
+          : `Deleted "${deleteTarget.name}"`
+      );
+      setDeleteTarget(null);
     } catch {
       toast.error('Delete failed');
     }
@@ -353,7 +371,7 @@ export default function SettingsPage() {
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
-                        onClick={() => handleDeletePlatform(p.id!, p.name)}
+                        onClick={() => openDeletePlatform(p.id!, p.name)}
                         className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -364,11 +382,60 @@ export default function SettingsPage() {
               </div>
             ))}
             {platforms.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center py-2">No platforms added yet</p>
+              <div className="flex flex-col items-center text-center py-6">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/70 mb-2">
+                  <Tv className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <p className="text-xs font-medium">No platforms yet</p>
+                <p className="text-[11px] text-muted-foreground">Add one from the entry form</p>
+              </div>
             )}
           </CardContent>
         </Card>
       </div>
+
+      {/* Delete platform confirmation */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete platform "{deleteTarget?.name}"?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget && deleteTarget.count > 0
+                ? `${deleteTarget.count} entr${deleteTarget.count === 1 ? 'y is' : 'ies are'} currently using this platform. Choose what to do with them:`
+                : 'No entries are currently linked to this platform.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deleteTarget && deleteTarget.count > 0 && (
+            <div className="space-y-2">
+              <Label className="text-xs">Reassign linked entries</Label>
+              <Select value={reassignTo} onValueChange={setReassignTo}>
+                <SelectTrigger className="h-9 text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__clear__">Clear platform (leave empty)</SelectItem>
+                  {platforms
+                    .filter((p) => p.id !== deleteTarget.id)
+                    .map((p) => (
+                      <SelectItem key={p.id} value={p.name}>
+                        Move to "{p.name}"
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeletePlatform}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <p className="text-xs text-muted-foreground text-center mt-8">SeriesTracker v2.1 — 100% Offline</p>
     </div>
