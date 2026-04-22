@@ -12,11 +12,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
-  Pause, Trash2, Pencil,
+  Pause, Trash2, Pencil, Tag,
 } from 'lucide-react';
 import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
+import { RatingDisplay } from '@/components/RatingDisplay';
 
 const statusColors: Record<EntryStatus, string> = {
   plan_to_watch: 'bg-info/15 text-info border-info/20',
@@ -42,6 +43,8 @@ export default function WatchList() {
     platformFilter, setPlatformFilter,
     sort, setSort,
     quickFilter, setQuickFilter,
+    tagFilter, setTagFilter,
+    allTags,
     entries,
     filtered,
     platforms,
