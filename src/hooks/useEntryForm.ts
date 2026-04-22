@@ -22,6 +22,7 @@ export const entryFormSchema = z.object({
   currentEpisode: z.coerce.number().int().min(0, 'Cannot be negative').max(9999).nullable().optional(),
   episodesPerSeason: z.coerce.number().int().min(0, 'Cannot be negative').max(9999).nullable().optional(),
   nextReleaseDate: z.date().nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
 }).refine(data => {
   if (data.type === 'series' && data.totalSeasons != null && data.currentSeason != null && data.totalSeasons > 0) {
     return data.currentSeason <= data.totalSeasons;
@@ -43,6 +44,7 @@ const defaultValues: EntryFormData = {
   currentEpisode: null,
   episodesPerSeason: null,
   nextReleaseDate: null,
+  tags: [],
 };
 
 export function useEntryForm(editId?: string) {
@@ -76,6 +78,7 @@ export function useEntryForm(editId?: string) {
         currentEpisode: existingEntry.currentEpisode ?? null,
         episodesPerSeason: existingEntry.episodesPerSeason ?? null,
         nextReleaseDate: existingEntry.nextReleaseDate ? new Date(existingEntry.nextReleaseDate) : null,
+        tags: existingEntry.tags ?? [],
       });
     }
   }, [existingEntry, reset]);
@@ -88,6 +91,7 @@ export function useEntryForm(editId?: string) {
       platform: data.platform,
       rating: data.rating,
       notes: data.notes,
+      tags: (data.tags ?? []).map((t) => t.trim()).filter(Boolean),
       ...(data.type === 'series' && {
         totalSeasons: data.totalSeasons ?? undefined,
         currentSeason: data.currentSeason ?? undefined,
