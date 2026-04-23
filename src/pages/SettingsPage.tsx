@@ -173,7 +173,7 @@ export default function SettingsPage() {
 
       {/* Notifications */}
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Notifications</h2>
+        <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Notifications</h2>
         <Card className="border-0 shadow-sm">
           <CardContent className="p-4 space-y-4">
             <div className="flex items-center justify-between">
@@ -249,7 +249,7 @@ export default function SettingsPage() {
 
       {/* Data Management */}
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Data Management</h2>
+        <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Data Management</h2>
         <Card className="border-0 shadow-sm">
           <CardContent className="p-4 space-y-3">
             <Button variant="outline" className="w-full justify-start gap-2 bg-card border-0 shadow-sm" onClick={handleExport}>
@@ -298,8 +298,8 @@ export default function SettingsPage() {
 
       {/* Platform Management */}
       <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Platforms</h2>
+        <div className="flex items-center justify-between mb-2 px-1">
+          <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Platforms</h2>
           {platforms.length >= 2 && (
             <Dialog open={mergeDialogOpen} onOpenChange={setMergeDialogOpen}>
               <DialogTrigger asChild>
