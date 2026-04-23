@@ -2,6 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { entryFormSchema, type EntryFormData } from '@/hooks/useEntryForm';
 import { exportData, importData, type ImportMode } from '@/services/exportImportService';
 import { db } from '@/db/database';
+import { createEntry, updateEntry, incrementEpisode } from '@/services/entriesService';
+import {
+  getReminderPrefs, setReminderPrefs,
+  areNotificationsEnabled, setNotificationsEnabled,
+} from '@/services/notificationsService';
 
 // ─── Form Validation Tests ─────────────────────────────
 
@@ -17,6 +22,8 @@ describe('entryFormSchema', () => {
     currentSeason: null,
     currentEpisode: null,
     nextReleaseDate: null,
+    episodesPerSeason: null,
+    tags: [],
   };
 
   it('accepts a valid movie', () => {
@@ -107,10 +114,11 @@ describe('exportImportService', () => {
 
     const json = await exportData();
     const parsed = JSON.parse(json);
-    expect(parsed.version).toBe(2);
+    expect(parsed.version).toBe(4);
     expect(parsed.entries).toHaveLength(1);
     expect(parsed.platforms).toHaveLength(1);
     expect(parsed.entries[0].title).toBe('Test Movie');
+    expect(Array.isArray(parsed.entries[0].tags)).toBe(true);
   });
 
   it('rejects invalid JSON', async () => {
@@ -123,7 +131,7 @@ describe('exportImportService', () => {
 
   it('imports valid data in merge mode', async () => {
     const validExport = JSON.stringify({
-      version: 2,
+      version: 4,
       exportedAt: new Date().toISOString(),
       entries: [{
         title: 'Imported Movie',
@@ -159,7 +167,7 @@ describe('exportImportService', () => {
     });
 
     const json = JSON.stringify({
-      version: 2,
+      version: 4,
       exportedAt: new Date().toISOString(),
       entries: [{
         title: 'Existing Movie',
@@ -195,7 +203,7 @@ describe('exportImportService', () => {
     });
 
     const json = JSON.stringify({
-      version: 2,
+      version: 4,
       exportedAt: new Date().toISOString(),
       entries: [{
         title: 'New',
@@ -226,19 +234,160 @@ describe('entry completedAt behavior', () => {
   });
 
   it('sets completedAt when status is completed on create', async () => {
-    const id = await db.entries.add({
+    const id = await createEntry({
       title: 'Done Movie',
       type: 'movie',
       status: 'completed',
       platform: '',
       rating: 5,
       notes: '',
-      dateAdded: new Date(),
-      updatedAt: new Date(),
-      completedAt: new Date(),
     });
     const entry = await db.entries.get(id);
     expect(entry?.completedAt).toBeDefined();
+  });
+
+  it('sets completedAt when status transitions to completed', async () => {
+    const id = await createEntry({
+      title: 'In Progress',
+      type: 'series',
+      status: 'watching',
+      platform: '',
+      rating: 0,
+      notes: '',
+    });
+    const before = await db.entries.get(id);
+    expect(before?.completedAt).toBeUndefined();
+
+    await updateEntry(id, { status: 'completed' });
+    const after = await db.entries.get(id);
+    expect(after?.completedAt).toBeInstanceOf(Date);
+  });
+
+  it('clears completedAt when status moves away from completed', async () => {
+    const id = await createEntry({
+      title: 'Re-watch',
+      type: 'movie',
+      status: 'completed',
+      platform: '',
+      rating: 0,
+      notes: '',
+    });
+    await updateEntry(id, { status: 'watching' });
+    const after = await db.entries.get(id);
+    expect(after?.completedAt).toBeUndefined();
+  });
+});
+
+// ─── Episode increment logic ──────────────────────────
+
+describe('incrementEpisode', () => {
+  beforeEach(async () => {
+    await db.entries.clear();
+  });
+
+  it('+1 episode within a season', async () => {
+    const id = await createEntry({
+      title: 'S',
+      type: 'series',
+      status: 'watching',
+      platform: '',
+      rating: 0,
+      notes: '',
+      totalSeasons: 2,
+      episodesPerSeason: 10,
+      currentSeason: 1,
+      currentEpisode: 3,
+    });
+    const r = await incrementEpisode(id);
+    expect(r).toEqual({ completed: false, seasonChanged: false });
+    const e = await db.entries.get(id);
+    expect(e?.currentEpisode).toBe(4);
+    expect(e?.currentSeason).toBe(1);
+  });
+
+  it('rolls over to next season when past last episode', async () => {
+    const id = await createEntry({
+      title: 'S',
+      type: 'series',
+      status: 'watching',
+      platform: '',
+      rating: 0,
+      notes: '',
+      totalSeasons: 3,
+      episodesPerSeason: 10,
+      currentSeason: 1,
+      currentEpisode: 10,
+    });
+    const r = await incrementEpisode(id);
+    expect(r.seasonChanged).toBe(true);
+    expect(r.completed).toBe(false);
+    const e = await db.entries.get(id);
+    expect(e?.currentSeason).toBe(2);
+    expect(e?.currentEpisode).toBe(1);
+  });
+
+  it('marks completed when finishing the last episode of the last season', async () => {
+    const id = await createEntry({
+      title: 'S',
+      type: 'series',
+      status: 'watching',
+      platform: '',
+      rating: 0,
+      notes: '',
+      totalSeasons: 2,
+      episodesPerSeason: 5,
+      currentSeason: 2,
+      currentEpisode: 5,
+    });
+    const r = await incrementEpisode(id);
+    expect(r.completed).toBe(true);
+    const e = await db.entries.get(id);
+    expect(e?.status).toBe('completed');
+    expect(e?.completedAt).toBeInstanceOf(Date);
+  });
+
+  it('does nothing for movies', async () => {
+    const id = await createEntry({
+      title: 'M',
+      type: 'movie',
+      status: 'watching',
+      platform: '',
+      rating: 0,
+      notes: '',
+    });
+    const r = await incrementEpisode(id);
+    expect(r).toEqual({ completed: false, seasonChanged: false });
+  });
+});
+
+// ─── Notification preferences ─────────────────────────
+
+describe('notification preferences', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('defaults to all reminders on, inactiveDays = 0', () => {
+    expect(areNotificationsEnabled()).toBe(true);
+    const prefs = getReminderPrefs();
+    expect(prefs.releaseDay).toBe(true);
+    expect(prefs.dayBefore).toBe(true);
+    expect(prefs.inactiveDays).toBe(0);
+  });
+
+  it('persists toggling notifications off', () => {
+    setNotificationsEnabled(false);
+    expect(areNotificationsEnabled()).toBe(false);
+  });
+
+  it('persists partial reminder pref updates', () => {
+    setReminderPrefs({ releaseDay: false });
+    const prefs = getReminderPrefs();
+    expect(prefs.releaseDay).toBe(false);
+    expect(prefs.dayBefore).toBe(true);
+
+    setReminderPrefs({ inactiveDays: 7 });
+    expect(getReminderPrefs().inactiveDays).toBe(7);
   });
 });
 

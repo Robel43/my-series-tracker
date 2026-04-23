@@ -12,7 +12,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
-import { CalendarIcon, Trash2, Save, ArrowLeft, Plus, Star } from 'lucide-react';
+import { CalendarIcon, Trash2, Save, ArrowLeft, Plus } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -21,6 +21,7 @@ import { Controller } from 'react-hook-form';
 import { TagInput } from '@/components/TagInput';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db/database';
+import { RatingDisplay } from '@/components/RatingDisplay';
 
 export default function AddEditEntry() {
   const { id } = useParams();
@@ -70,8 +71,8 @@ export default function AddEditEntry() {
   };
 
   return (
-    <div className="px-4 pb-24 pt-6">
-      <div className="flex items-center gap-3 mb-6">
+    <div className="px-4 pb-24 pt-4">
+      <div className="flex items-center gap-3 mb-4">
         <button onClick={() => navigate(-1)} className="text-muted-foreground">
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -81,7 +82,7 @@ export default function AddEditEntry() {
       <form onSubmit={form.handleSubmit(onSubmit)}>
         {/* Type Toggle */}
         {!isEdit && (
-          <div className="flex rounded-xl bg-secondary p-1 mb-6">
+          <div className="flex rounded-xl bg-secondary p-1 mb-4">
             {(['movie', 'series'] as EntryType[]).map((t) => (
               <button
                 key={t}
@@ -98,9 +99,9 @@ export default function AddEditEntry() {
           </div>
         )}
 
-        <div className="space-y-5">
+        <div className="space-y-3">
           {/* Title */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label>Title</Label>
             <Input
               {...form.register('title')}
@@ -111,7 +112,7 @@ export default function AddEditEntry() {
           </div>
 
           {/* Status */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label>Status</Label>
             <Controller
               control={form.control}
@@ -132,7 +133,7 @@ export default function AddEditEntry() {
           </div>
 
           {/* Platform */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label>Platform</Label>
             <div className="flex gap-2">
               <Controller
@@ -171,14 +172,10 @@ export default function AddEditEntry() {
           </div>
 
           {/* Rating */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label className="flex items-center justify-between">
               Rating
-              <span className="flex items-center gap-1 text-amber-500">
-                <Star className="h-3.5 w-3.5 fill-current" />
-                <span className="font-bold">{rating}</span>
-                <span className="text-muted-foreground font-normal">/10</span>
-              </span>
+              <RatingDisplay value={rating} size="md" showMax />
             </Label>
             <Controller
               control={form.control}
@@ -192,13 +189,15 @@ export default function AddEditEntry() {
           {/* Series-specific */}
           {type === 'series' && (
             <Card className="border-0 shadow-sm">
-              <CardContent className="p-4 space-y-4">
+              <CardContent className="p-4 space-y-3">
                 <p className="text-sm font-semibold text-primary">Series Details</p>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                   <div className="space-y-1">
-                    <Label className="text-xs">Total Seasons</Label>
+                    <Label className="text-xs">Seasons</Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       min="0"
                       {...form.register('totalSeasons', { setValueAs: v => v === '' ? null : Number(v) })}
                       className={cn('bg-secondary/50 border-0', fieldError('totalSeasons') && 'ring-2 ring-destructive')}
@@ -206,9 +205,11 @@ export default function AddEditEntry() {
                     {fieldError('totalSeasons') && <p className="text-[10px] text-destructive">{fieldError('totalSeasons')}</p>}
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Current Season</Label>
+                    <Label className="text-xs">Current S.</Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       min="0"
                       {...form.register('currentSeason', { setValueAs: v => v === '' ? null : Number(v) })}
                       className={cn('bg-secondary/50 border-0', fieldError('currentSeason') && 'ring-2 ring-destructive')}
@@ -216,9 +217,11 @@ export default function AddEditEntry() {
                     {fieldError('currentSeason') && <p className="text-[10px] text-destructive">{fieldError('currentSeason')}</p>}
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Current Episode</Label>
+                    <Label className="text-xs">Current Ep.</Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       min="0"
                       {...form.register('currentEpisode', { setValueAs: v => v === '' ? null : Number(v) })}
                       className={cn('bg-secondary/50 border-0', fieldError('currentEpisode') && 'ring-2 ring-destructive')}
@@ -230,12 +233,14 @@ export default function AddEditEntry() {
                   <Label className="text-xs">Episodes per Season (optional)</Label>
                   <Input
                     type="number"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     min="0"
                     placeholder="e.g. 10"
                     {...form.register('episodesPerSeason', { setValueAs: v => v === '' ? null : Number(v) })}
                     className={cn('bg-secondary/50 border-0', fieldError('episodesPerSeason') && 'ring-2 ring-destructive')}
                   />
-                  <p className="text-[10px] text-muted-foreground">Used by the +1 Episode quick action to roll over seasons automatically.</p>
+                  <p className="text-[10px] text-muted-foreground">Lets the “+1 Episode” quick action roll over seasons automatically.</p>
                   {fieldError('episodesPerSeason') && <p className="text-[10px] text-destructive">{fieldError('episodesPerSeason')}</p>}
                 </div>
                 <div className="space-y-1">
@@ -269,18 +274,18 @@ export default function AddEditEntry() {
           )}
 
           {/* Notes */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label>Notes</Label>
             <Textarea
               {...form.register('notes')}
               placeholder="Your thoughts..."
-              className={cn('bg-card border-0 shadow-sm min-h-[80px]', fieldError('notes') && 'ring-2 ring-destructive')}
+              className={cn('bg-card border-0 shadow-sm min-h-[72px]', fieldError('notes') && 'ring-2 ring-destructive')}
             />
             {fieldError('notes') && <p className="text-xs text-destructive">{fieldError('notes')}</p>}
           </div>
 
           {/* Tags */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label>Tags</Label>
             <Controller
               control={form.control}
@@ -296,7 +301,7 @@ export default function AddEditEntry() {
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 pt-2">
+          <div className="flex gap-3 pt-1">
             {isEdit && (
               <Button type="button" variant="destructive" onClick={onDelete} className="flex-1">
                 <Trash2 className="h-4 w-4 mr-1" /> Delete

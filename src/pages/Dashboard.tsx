@@ -75,7 +75,7 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="px-4 pb-24 pt-6 space-y-6">
+    <div className="px-4 pb-24 pt-4 space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -148,13 +148,16 @@ export default function Dashboard() {
                       <div className={cn('flex h-7 w-7 items-center justify-center rounded-lg shrink-0', statusIconColors[key])}>
                         <Icon className="h-3.5 w-3.5" />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex justify-between text-xs mb-1">
-                          <span className="font-medium">{label}</span>
-                          <span className="text-muted-foreground tabular-nums">{count}</span>
-                        </div>
-                        <Progress value={pct} className={cn('h-1.5 bg-secondary/50', statusBarColors[key])} />
-                      </div>
+                       <div className="flex-1 min-w-0">
+                         <div className="flex justify-between text-xs mb-1">
+                           <span className={cn('font-medium', key === 'watching' && 'text-emerald-600 dark:text-emerald-400')}>{label}</span>
+                           <span className="text-muted-foreground tabular-nums">{count}</span>
+                         </div>
+                         <Progress
+                           value={pct}
+                           className={cn('h-1.5 bg-secondary/50 progress-animated', statusBarColors[key])}
+                         />
+                       </div>
                     </div>
                   );
                 })}
@@ -227,9 +230,9 @@ export default function Dashboard() {
                           Season {cs} · Episode {ce || '?'}
                           {progress > 0 && <span className="ml-1 text-primary font-medium">· {Math.round(progress)}%</span>}
                         </p>
-                        {total && (
-                          <div className="flex items-center gap-2 mt-1.5">
-                            <Progress value={progress} className="h-1.5 flex-1" />
+                         {total && (
+                           <div className="flex items-center gap-2 mt-1.5">
+                             <Progress value={progress} className="h-1.5 flex-1 progress-animated" />
                             <span className="text-[10px] text-muted-foreground shrink-0 tabular-nums">
                               {progressLabel}
                             </span>

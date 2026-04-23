@@ -143,16 +143,18 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="px-4 pb-24 pt-6 space-y-6">
-      <h1 className="text-2xl font-bold">Settings</h1>
+    <div className="px-4 pb-24 pt-4 space-y-5">
+      <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
 
-      {/* Appearance */}
-      <Card className="border-0 shadow-sm">
+      {/* ─── Appearance ─── */}
+      <div>
+        <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Appearance</h2>
+        <Card className="border-0 shadow-sm">
         <CardContent className="p-4 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               {theme === 'dark' ? <Moon className="h-5 w-5 text-primary" /> : theme === 'light' ? <Sun className="h-5 w-5 text-primary" /> : <Monitor className="h-5 w-5 text-primary" />}
-              <Label className="text-sm font-medium">Appearance</Label>
+              <Label className="text-sm font-medium">Theme</Label>
             </div>
             <Select value={theme} onValueChange={(v) => setTheme(v as 'light' | 'dark' | 'system')}>
               <SelectTrigger className="w-28 h-8 text-xs bg-secondary border-0">
@@ -167,10 +169,11 @@ export default function SettingsPage() {
           </div>
         </CardContent>
       </Card>
+      </div>
 
       {/* Notifications */}
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Notifications</h2>
+        <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Notifications</h2>
         <Card className="border-0 shadow-sm">
           <CardContent className="p-4 space-y-4">
             <div className="flex items-center justify-between">
@@ -246,7 +249,7 @@ export default function SettingsPage() {
 
       {/* Data Management */}
       <div>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Data Management</h2>
+        <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Data Management</h2>
         <Card className="border-0 shadow-sm">
           <CardContent className="p-4 space-y-3">
             <Button variant="outline" className="w-full justify-start gap-2 bg-card border-0 shadow-sm" onClick={handleExport}>
@@ -295,8 +298,8 @@ export default function SettingsPage() {
 
       {/* Platform Management */}
       <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Platforms</h2>
+        <div className="flex items-center justify-between mb-2 px-1">
+          <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Platforms</h2>
           {platforms.length >= 2 && (
             <Dialog open={mergeDialogOpen} onOpenChange={setMergeDialogOpen}>
               <DialogTrigger asChild>
