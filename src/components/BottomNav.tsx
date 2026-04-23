@@ -14,7 +14,7 @@ export default function BottomNav() {
   const navigate = useNavigate();
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-card/80 backdrop-blur-xl safe-bottom">
+    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-card/80 backdrop-blur-xl safe-bottom safe-x">
       <div className="mx-auto flex h-16 max-w-md items-center justify-around px-2">
         {tabs.map((tab) => {
           const active = tab.path === '/'

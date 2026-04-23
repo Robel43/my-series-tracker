@@ -80,8 +80,8 @@ export default function WatchList() {
   };
 
   return (
-    <div className="px-4 pb-24 pt-6">
-      <h1 className="text-2xl font-bold mb-4">Watch List</h1>
+    <div className="px-4 pb-24 pt-4">
+      <h1 className="text-2xl font-bold tracking-tight mb-3">Watch List</h1>
 
       {/* Search */}
       <div className="relative mb-3">
