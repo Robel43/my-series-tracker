@@ -189,13 +189,15 @@ export default function AddEditEntry() {
           {/* Series-specific */}
           {type === 'series' && (
             <Card className="border-0 shadow-sm">
-              <CardContent className="p-4 space-y-4">
+              <CardContent className="p-4 space-y-3">
                 <p className="text-sm font-semibold text-primary">Series Details</p>
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid grid-cols-3 gap-2">
                   <div className="space-y-1">
-                    <Label className="text-xs">Total Seasons</Label>
+                    <Label className="text-xs">Seasons</Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       min="0"
                       {...form.register('totalSeasons', { setValueAs: v => v === '' ? null : Number(v) })}
                       className={cn('bg-secondary/50 border-0', fieldError('totalSeasons') && 'ring-2 ring-destructive')}
@@ -203,9 +205,11 @@ export default function AddEditEntry() {
                     {fieldError('totalSeasons') && <p className="text-[10px] text-destructive">{fieldError('totalSeasons')}</p>}
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Current Season</Label>
+                    <Label className="text-xs">Current S.</Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       min="0"
                       {...form.register('currentSeason', { setValueAs: v => v === '' ? null : Number(v) })}
                       className={cn('bg-secondary/50 border-0', fieldError('currentSeason') && 'ring-2 ring-destructive')}
@@ -213,9 +217,11 @@ export default function AddEditEntry() {
                     {fieldError('currentSeason') && <p className="text-[10px] text-destructive">{fieldError('currentSeason')}</p>}
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Current Episode</Label>
+                    <Label className="text-xs">Current Ep.</Label>
                     <Input
                       type="number"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       min="0"
                       {...form.register('currentEpisode', { setValueAs: v => v === '' ? null : Number(v) })}
                       className={cn('bg-secondary/50 border-0', fieldError('currentEpisode') && 'ring-2 ring-destructive')}
@@ -227,12 +233,14 @@ export default function AddEditEntry() {
                   <Label className="text-xs">Episodes per Season (optional)</Label>
                   <Input
                     type="number"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     min="0"
                     placeholder="e.g. 10"
                     {...form.register('episodesPerSeason', { setValueAs: v => v === '' ? null : Number(v) })}
                     className={cn('bg-secondary/50 border-0', fieldError('episodesPerSeason') && 'ring-2 ring-destructive')}
                   />
-                  <p className="text-[10px] text-muted-foreground">Used by the +1 Episode quick action to roll over seasons automatically.</p>
+                  <p className="text-[10px] text-muted-foreground">Lets the “+1 Episode” quick action roll over seasons automatically.</p>
                   {fieldError('episodesPerSeason') && <p className="text-[10px] text-destructive">{fieldError('episodesPerSeason')}</p>}
                 </div>
                 <div className="space-y-1">
@@ -266,18 +274,18 @@ export default function AddEditEntry() {
           )}
 
           {/* Notes */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label>Notes</Label>
             <Textarea
               {...form.register('notes')}
               placeholder="Your thoughts..."
-              className={cn('bg-card border-0 shadow-sm min-h-[80px]', fieldError('notes') && 'ring-2 ring-destructive')}
+              className={cn('bg-card border-0 shadow-sm min-h-[72px]', fieldError('notes') && 'ring-2 ring-destructive')}
             />
             {fieldError('notes') && <p className="text-xs text-destructive">{fieldError('notes')}</p>}
           </div>
 
           {/* Tags */}
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <Label>Tags</Label>
             <Controller
               control={form.control}
@@ -293,7 +301,7 @@ export default function AddEditEntry() {
           </div>
 
           {/* Actions */}
-          <div className="flex gap-3 pt-2">
+          <div className="flex gap-3 pt-1">
             {isEdit && (
               <Button type="button" variant="destructive" onClick={onDelete} className="flex-1">
                 <Trash2 className="h-4 w-4 mr-1" /> Delete
