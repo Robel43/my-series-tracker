@@ -2,6 +2,11 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { entryFormSchema, type EntryFormData } from '@/hooks/useEntryForm';
 import { exportData, importData, type ImportMode } from '@/services/exportImportService';
 import { db } from '@/db/database';
+import { createEntry, updateEntry, incrementEpisode } from '@/services/entriesService';
+import {
+  getReminderPrefs, setReminderPrefs,
+  areNotificationsEnabled, setNotificationsEnabled,
+} from '@/services/notificationsService';
 
 // ─── Form Validation Tests ─────────────────────────────
 
@@ -17,6 +22,8 @@ describe('entryFormSchema', () => {
     currentSeason: null,
     currentEpisode: null,
     nextReleaseDate: null,
+    episodesPerSeason: null,
+    tags: [],
   };
 
   it('accepts a valid movie', () => {
@@ -107,10 +114,11 @@ describe('exportImportService', () => {
 
     const json = await exportData();
     const parsed = JSON.parse(json);
-    expect(parsed.version).toBe(2);
+    expect(parsed.version).toBe(4);
     expect(parsed.entries).toHaveLength(1);
     expect(parsed.platforms).toHaveLength(1);
     expect(parsed.entries[0].title).toBe('Test Movie');
+    expect(Array.isArray(parsed.entries[0].tags)).toBe(true);
   });
 
   it('rejects invalid JSON', async () => {
