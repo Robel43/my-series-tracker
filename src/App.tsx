@@ -22,7 +22,7 @@ const App = () => {
     <TooltipProvider>
       <Sonner />
       <BrowserRouter>
-        <div className="mx-auto max-w-md min-h-screen">
+        <div className="mx-auto max-w-md min-h-screen safe-top safe-x">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/list" element={<WatchList />} />
