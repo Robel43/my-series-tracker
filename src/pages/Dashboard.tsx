@@ -230,9 +230,9 @@ export default function Dashboard() {
                           Season {cs} · Episode {ce || '?'}
                           {progress > 0 && <span className="ml-1 text-primary font-medium">· {Math.round(progress)}%</span>}
                         </p>
-                        {total && (
-                          <div className="flex items-center gap-2 mt-1.5">
-                            <Progress value={progress} className="h-1.5 flex-1" />
+                         {total && (
+                           <div className="flex items-center gap-2 mt-1.5">
+                             <Progress value={progress} className="h-1.5 flex-1 progress-animated" />
                             <span className="text-[10px] text-muted-foreground shrink-0 tabular-nums">
                               {progressLabel}
                             </span>
