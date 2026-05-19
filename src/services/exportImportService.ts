@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import { db, type Entry, type Platform } from '@/db/database';
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 
 // ─── Schema for validation ────────────────────────────
 
@@ -150,6 +153,37 @@ export function downloadJson(data: string, filename: string): void {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/**
+ * Save JSON backup. On native (Capacitor) writes the file to the app's
+ * Documents directory and opens the system share sheet so the user can
+ * save it to their Files app / Drive / send anywhere. On the web it falls
+ * back to a regular browser download.
+ */
+export async function saveJsonBackup(data: string, filename: string): Promise<'shared' | 'downloaded'> {
+  if (Capacitor.isNativePlatform()) {
+    const write = await Filesystem.writeFile({
+      path: filename,
+      data,
+      directory: Directory.Documents,
+      encoding: Encoding.UTF8,
+      recursive: true,
+    });
+    try {
+      await Share.share({
+        title: 'SeriesTracker Backup',
+        text: filename,
+        url: write.uri,
+        dialogTitle: 'Save or share backup',
+      });
+    } catch {
+      // user cancelled share — file is still saved to Documents
+    }
+    return 'shared';
+  }
+  downloadJson(data, filename);
+  return 'downloaded';
 }
 
 export function triggerFileInput(onLoad: (content: string) => void): void {
