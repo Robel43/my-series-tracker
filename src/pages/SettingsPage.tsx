@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useTheme } from '@/hooks/useTheme';
 import { db } from '@/db/database';
 import { renamePlatform, deletePlatform, mergePlatforms, countEntriesUsingPlatform } from '@/services/platformsService';
-import { exportData, importData, downloadJson, triggerFileInput, type ImportMode } from '@/services/exportImportService';
+import { exportData, importData, saveJsonBackup, triggerFileInput, type ImportMode } from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
   getReminderPrefs, setReminderPrefs, type ReminderPrefs,
@@ -45,10 +45,14 @@ export default function SettingsPage() {
     try {
       const data = await exportData();
       const date = new Date().toISOString().split('T')[0];
-      downloadJson(data, `seriestracker-backup-${date}.json`);
-      toast.success('Data exported successfully');
-    } catch {
-      toast.error('Export failed');
+      const result = await saveJsonBackup(data, `seriestracker-backup-${date}.json`);
+      toast.success(
+        result === 'shared'
+          ? 'Backup saved to Documents — choose where to keep it'
+          : 'Data exported successfully'
+      );
+    } catch (err: any) {
+      toast.error(err?.message || 'Export failed');
     }
   };
 
