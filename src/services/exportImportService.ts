@@ -186,6 +186,72 @@ export async function saveJsonBackup(data: string, filename: string): Promise<'s
   return 'downloaded';
 }
 
+// ─── Native backup file management ──────────────────────────
+
+export interface BackupFileInfo {
+  name: string;
+  uri: string;
+  size: number;
+  mtime: number; // ms epoch
+}
+
+export function isNativeBackupSupported(): boolean {
+  return Capacitor.isNativePlatform();
+}
+
+const BACKUP_PREFIX = 'seriestracker-backup-';
+
+export async function listBackupFiles(): Promise<BackupFileInfo[]> {
+  if (!Capacitor.isNativePlatform()) return [];
+  try {
+    const res = await Filesystem.readdir({ path: '', directory: Directory.Documents });
+    return res.files
+      .filter((f: any) => f.type === 'file' && f.name.startsWith(BACKUP_PREFIX) && f.name.endsWith('.json'))
+      .map((f: any) => ({
+        name: f.name,
+        uri: f.uri,
+        size: typeof f.size === 'number' ? f.size : 0,
+        mtime: typeof f.mtime === 'number' ? f.mtime : 0,
+      }))
+      .sort((a, b) => b.mtime - a.mtime)
+      .slice(0, 10);
+  } catch {
+    return [];
+  }
+}
+
+export async function getBackupsDirectoryUri(): Promise<string | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const res = await Filesystem.getUri({ path: '', directory: Directory.Documents });
+    return res.uri;
+  } catch {
+    return null;
+  }
+}
+
+export async function shareBackupFile(file: BackupFileInfo): Promise<void> {
+  await Share.share({
+    title: 'SeriesTracker Backup',
+    text: file.name,
+    url: file.uri,
+    dialogTitle: 'Open or share backup',
+  });
+}
+
+export async function deleteBackupFile(name: string): Promise<void> {
+  await Filesystem.deleteFile({ path: name, directory: Directory.Documents });
+}
+
+export async function readBackupFile(name: string): Promise<string> {
+  const res = await Filesystem.readFile({
+    path: name,
+    directory: Directory.Documents,
+    encoding: Encoding.UTF8,
+  });
+  return typeof res.data === 'string' ? res.data : '';
+}
+
 export function triggerFileInput(onLoad: (content: string) => void): void {
   const input = document.createElement('input');
   input.type = 'file';

@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTheme } from '@/hooks/useTheme';
 import { db } from '@/db/database';
 import { renamePlatform, deletePlatform, mergePlatforms, countEntriesUsingPlatform } from '@/services/platformsService';
-import { exportData, importData, saveJsonBackup, triggerFileInput, type ImportMode } from '@/services/exportImportService';
+import {
+  exportData, importData, saveJsonBackup, triggerFileInput, type ImportMode,
+  isNativeBackupSupported, listBackupFiles, shareBackupFile, deleteBackupFile,
+  readBackupFile, getBackupsDirectoryUri, type BackupFileInfo,
+} from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
   getReminderPrefs, setReminderPrefs, type ReminderPrefs,
@@ -21,7 +25,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
-  AlertTriangle, Bell, RefreshCw, Merge, Tv,
+  AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -40,6 +44,19 @@ export default function SettingsPage() {
   const [reminderPrefs, setReminderPrefsState] = useState<ReminderPrefs>(getReminderPrefs);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string; count: number } | null>(null);
   const [reassignTo, setReassignTo] = useState<string>('__clear__');
+  const nativeBackups = isNativeBackupSupported();
+  const [backupFiles, setBackupFiles] = useState<BackupFileInfo[]>([]);
+  const [backupsDir, setBackupsDir] = useState<string | null>(null);
+  const [deleteBackup, setDeleteBackup] = useState<BackupFileInfo | null>(null);
+
+  const refreshBackups = useCallback(async () => {
+    if (!nativeBackups) return;
+    const [files, dir] = await Promise.all([listBackupFiles(), getBackupsDirectoryUri()]);
+    setBackupFiles(files);
+    setBackupsDir(dir);
+  }, [nativeBackups]);
+
+  useEffect(() => { refreshBackups(); }, [refreshBackups]);
 
   const handleExport = async () => {
     try {
@@ -51,8 +68,53 @@ export default function SettingsPage() {
           ? 'Backup saved to Documents — choose where to keep it'
           : 'Data exported successfully'
       );
+      refreshBackups();
     } catch (err: any) {
       toast.error(err?.message || 'Export failed');
+    }
+  };
+
+  const handleOpenBackupsFolder = async () => {
+    if (!backupsDir) {
+      toast.error('Folder not available');
+      return;
+    }
+    try {
+      await navigator.clipboard?.writeText(backupsDir);
+      toast.success('Folder path copied', { description: backupsDir });
+    } catch {
+      toast.info(backupsDir);
+    }
+  };
+
+  const handleShareBackup = async (file: BackupFileInfo) => {
+    try {
+      await shareBackupFile(file);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not open file');
+    }
+  };
+
+  const handleRestoreBackup = async (file: BackupFileInfo) => {
+    try {
+      const content = await readBackupFile(file.name);
+      const result = await importData(content, 'merge');
+      toast.success(`Restored ${result.entriesImported} entries, ${result.platformsImported} platforms`);
+      if (result.errors.length > 0) toast.warning(`${result.errors.length} items skipped`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Restore failed');
+    }
+  };
+
+  const confirmDeleteBackup = async () => {
+    if (!deleteBackup) return;
+    try {
+      await deleteBackupFile(deleteBackup.name);
+      toast.success(`Deleted ${deleteBackup.name}`);
+      setDeleteBackup(null);
+      refreshBackups();
+    } catch (err: any) {
+      toast.error(err?.message || 'Delete failed');
     }
   };
 
@@ -300,6 +362,75 @@ export default function SettingsPage() {
         </Card>
       </div>
 
+      {/* Recent Backups (native only) */}
+      {nativeBackups && (
+        <div>
+          <div className="flex items-center justify-between mb-2 px-1">
+            <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Recent Backups</h2>
+            <button
+              onClick={handleOpenBackupsFolder}
+              className="text-xs text-primary font-medium flex items-center gap-1 hover:underline disabled:opacity-50"
+              disabled={!backupsDir}
+            >
+              <FolderOpen className="h-3 w-3" /> Folder
+            </button>
+          </div>
+          <Card className="border-0 shadow-sm">
+            <CardContent className="p-4 space-y-2">
+              {backupFiles.length === 0 ? (
+                <div className="flex flex-col items-center text-center py-6">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/70 mb-2">
+                    <FileJson className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <p className="text-xs font-medium">No backups yet</p>
+                  <p className="text-[11px] text-muted-foreground">Tap "Export Backup" above to create one</p>
+                </div>
+              ) : (
+                backupFiles.map((f) => (
+                  <div key={f.uri} className="flex items-center justify-between py-1.5 gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm truncate">{f.name}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {f.mtime ? new Date(f.mtime).toLocaleString() : ''}
+                        {f.size ? ` · ${(f.size / 1024).toFixed(1)} KB` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => handleShareBackup(f)}
+                        title="Open / Share"
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleRestoreBackup(f)}
+                        title="Restore (merge)"
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => setDeleteBackup(f)}
+                        title="Delete"
+                        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+              {backupsDir && (
+                <p className="text-[10px] text-muted-foreground pt-2 border-t border-border/40 break-all">
+                  Saved in: {backupsDir}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {/* Platform Management */}
       <div>
         <div className="flex items-center justify-between mb-2 px-1">
@@ -436,6 +567,27 @@ export default function SettingsPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDeletePlatform}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete backup confirmation */}
+      <AlertDialog open={!!deleteBackup} onOpenChange={(o) => !o && setDeleteBackup(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this backup?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteBackup?.name} will be permanently removed from your device.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteBackup}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete
