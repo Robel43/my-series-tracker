@@ -575,6 +575,27 @@ export default function SettingsPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Delete backup confirmation */}
+      <AlertDialog open={!!deleteBackup} onOpenChange={(o) => !o && setDeleteBackup(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this backup?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteBackup?.name} will be permanently removed from your device.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDeleteBackup}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <p className="text-xs text-muted-foreground text-center mt-8">SeriesTracker v2.1 — 100% Offline</p>
     </div>
   );
