@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTheme } from '@/hooks/useTheme';
 import { db } from '@/db/database';
 import { renamePlatform, deletePlatform, mergePlatforms, countEntriesUsingPlatform } from '@/services/platformsService';
-import { exportData, importData, saveJsonBackup, triggerFileInput, type ImportMode } from '@/services/exportImportService';
+import {
+  exportData, importData, saveJsonBackup, triggerFileInput, type ImportMode,
+  isNativeBackupSupported, listBackupFiles, shareBackupFile, deleteBackupFile,
+  readBackupFile, getBackupsDirectoryUri, type BackupFileInfo,
+} from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
   getReminderPrefs, setReminderPrefs, type ReminderPrefs,
@@ -21,7 +25,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
-  AlertTriangle, Bell, RefreshCw, Merge, Tv,
+  AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -40,6 +44,19 @@ export default function SettingsPage() {
   const [reminderPrefs, setReminderPrefsState] = useState<ReminderPrefs>(getReminderPrefs);
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string; count: number } | null>(null);
   const [reassignTo, setReassignTo] = useState<string>('__clear__');
+  const nativeBackups = isNativeBackupSupported();
+  const [backupFiles, setBackupFiles] = useState<BackupFileInfo[]>([]);
+  const [backupsDir, setBackupsDir] = useState<string | null>(null);
+  const [deleteBackup, setDeleteBackup] = useState<BackupFileInfo | null>(null);
+
+  const refreshBackups = useCallback(async () => {
+    if (!nativeBackups) return;
+    const [files, dir] = await Promise.all([listBackupFiles(), getBackupsDirectoryUri()]);
+    setBackupFiles(files);
+    setBackupsDir(dir);
+  }, [nativeBackups]);
+
+  useEffect(() => { refreshBackups(); }, [refreshBackups]);
 
   const handleExport = async () => {
     try {
@@ -51,8 +68,53 @@ export default function SettingsPage() {
           ? 'Backup saved to Documents — choose where to keep it'
           : 'Data exported successfully'
       );
+      refreshBackups();
     } catch (err: any) {
       toast.error(err?.message || 'Export failed');
+    }
+  };
+
+  const handleOpenBackupsFolder = async () => {
+    if (!backupsDir) {
+      toast.error('Folder not available');
+      return;
+    }
+    try {
+      await navigator.clipboard?.writeText(backupsDir);
+      toast.success('Folder path copied', { description: backupsDir });
+    } catch {
+      toast.info(backupsDir);
+    }
+  };
+
+  const handleShareBackup = async (file: BackupFileInfo) => {
+    try {
+      await shareBackupFile(file);
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not open file');
+    }
+  };
+
+  const handleRestoreBackup = async (file: BackupFileInfo) => {
+    try {
+      const content = await readBackupFile(file.name);
+      const result = await importData(content, 'merge');
+      toast.success(`Restored ${result.entriesImported} entries, ${result.platformsImported} platforms`);
+      if (result.errors.length > 0) toast.warning(`${result.errors.length} items skipped`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Restore failed');
+    }
+  };
+
+  const confirmDeleteBackup = async () => {
+    if (!deleteBackup) return;
+    try {
+      await deleteBackupFile(deleteBackup.name);
+      toast.success(`Deleted ${deleteBackup.name}`);
+      setDeleteBackup(null);
+      refreshBackups();
+    } catch (err: any) {
+      toast.error(err?.message || 'Delete failed');
     }
   };
 
