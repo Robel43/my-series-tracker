@@ -249,11 +249,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Upcoming Releases */}
-      {data.entries.length > 0 && (
-        <></>
-      )}
-
       {/* Catch Up — series the user is behind on */}
       {data.behindOn.length > 0 && (
         <div>
