@@ -25,10 +25,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
-  AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson,
+  AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson, UserRound,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { getUserName, setUserName } from '@/lib/userProfile';
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
@@ -48,6 +49,7 @@ export default function SettingsPage() {
   const [backupFiles, setBackupFiles] = useState<BackupFileInfo[]>([]);
   const [backupsDir, setBackupsDir] = useState<string | null>(null);
   const [deleteBackup, setDeleteBackup] = useState<BackupFileInfo | null>(null);
+  const [userName, setUserNameState] = useState<string>(getUserName);
 
   const refreshBackups = useCallback(async () => {
     if (!nativeBackups) return;
@@ -211,6 +213,38 @@ export default function SettingsPage() {
   return (
     <div className="px-4 pb-24 pt-4 space-y-5">
       <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
+
+      {/* ─── Profile ─── */}
+      <div>
+        <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Profile</h2>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex items-center gap-3">
+              <UserRound className="h-5 w-5 text-primary" />
+              <Label className="text-sm font-medium">Your name</Label>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                value={userName}
+                onChange={(e) => setUserNameState(e.target.value)}
+                onBlur={() => { setUserName(userName); }}
+                placeholder="Leave blank to skip"
+                maxLength={40}
+                className="h-9 text-sm"
+              />
+              <Button
+                size="sm"
+                onClick={() => { setUserName(userName); toast.success('Name updated'); }}
+              >
+                Save
+              </Button>
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Used to personalize the dashboard greeting and reminders. Stored only on this device.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* ─── Appearance ─── */}
       <div>
