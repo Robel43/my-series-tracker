@@ -17,6 +17,7 @@ export interface DashboardData {
   statusTotal: number;
   continueWatching: Entry[];
   upcoming: Entry[];
+  behindOn: Entry[];
   topRated: Entry[];
   recentlyCompleted: Entry[];
   platformCounts: [string, number][];
@@ -74,6 +75,28 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       )
       .slice(0, 4);
 
+    // "Catch up" recommendations: watching series the user is likely behind on.
+    // A series qualifies if it's been at least 7 days since the user last
+    // updated it, OR its nextReleaseDate is already in the past (meaning a
+    // new episode has likely aired and they haven't bumped the counter).
+    // Sorted by staleness so the most-neglected series surface first.
+    const now = new Date();
+    const behindOn = entries
+      .filter(e => {
+        if (e.type !== 'series' || e.status !== 'watching') return false;
+        const stale = differenceInDays(now, new Date(e.updatedAt || e.dateAdded)) >= 7;
+        const releasedSince =
+          e.nextReleaseDate &&
+          new Date(e.nextReleaseDate) < now &&
+          new Date(e.nextReleaseDate) > new Date(e.updatedAt || e.dateAdded);
+        return stale || releasedSince;
+      })
+      .sort((a, b) =>
+        new Date(a.updatedAt || a.dateAdded).getTime() -
+        new Date(b.updatedAt || b.dateAdded).getTime()
+      )
+      .slice(0, 4);
+
     // Recently completed (now using completedAt)
     const recentlyCompleted = entries
       .filter(e => e.status === 'completed')
@@ -98,6 +121,7 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       statusTotal: statusEntries.length,
       continueWatching,
       upcoming,
+      behindOn,
       topRated,
       recentlyCompleted,
       platformCounts,
