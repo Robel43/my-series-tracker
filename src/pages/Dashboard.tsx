@@ -251,6 +251,60 @@ export default function Dashboard() {
 
       {/* Upcoming Releases */}
       {data.entries.length > 0 && (
+        <></>
+      )}
+
+      {/* Catch Up — series the user is behind on */}
+      {data.behindOn.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+              Catch Up
+            </h2>
+            <AlertCircle className="h-4 w-4 text-amber-500" />
+          </div>
+          <div className="space-y-2">
+            {data.behindOn.map((entry) => {
+              const updated = new Date(entry.updatedAt || entry.dateAdded);
+              const daysSince = differenceInDays(new Date(), updated);
+              const newEpOut =
+                entry.nextReleaseDate &&
+                new Date(entry.nextReleaseDate) < new Date() &&
+                new Date(entry.nextReleaseDate) > updated;
+              return (
+                <Card
+                  key={entry.id}
+                  className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform ring-1 ring-amber-500/20"
+                  onClick={() => navigate(`/edit/${entry.id}`)}
+                >
+                  <CardContent className="flex items-center gap-3 p-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-500">
+                      <Tv className="h-5 w-5" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-semibold truncate">{entry.title}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {newEpOut
+                          ? 'New episode likely out — tap to update'
+                          : `Not updated in ${daysSince} days`}
+                      </p>
+                    </div>
+                    <Badge
+                      variant="outline"
+                      className="shrink-0 text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                    >
+                      {newEpOut ? 'New ep' : 'Stale'}
+                    </Badge>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Upcoming Releases */}
+      {data.entries.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Upcoming Releases</h2>
           {data.upcoming.length === 0 ? (
