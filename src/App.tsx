@@ -8,11 +8,13 @@ import AddEditEntry from "./pages/AddEditEntry";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
 import { useTheme } from "@/hooks/useTheme";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { initNotifications } from "@/services/notificationsService";
+import Onboarding, { hasSeenOnboarding } from "@/components/Onboarding";
 
 const App = () => {
   useTheme();
+  const [showOnboarding, setShowOnboarding] = useState(() => !hasSeenOnboarding());
 
   useEffect(() => {
     initNotifications();
@@ -21,6 +23,7 @@ const App = () => {
   return (
     <TooltipProvider>
       <Sonner />
+      {showOnboarding && <Onboarding onDone={() => setShowOnboarding(false)} />}
       <BrowserRouter>
         <div className="mx-auto max-w-md min-h-screen safe-top safe-x">
           <Routes>
