@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Film, Bell, Tags, Sparkles } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Film, Bell, Tags, Sparkles, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { setUserName } from '@/lib/userProfile';
 
 const STORAGE_KEY = 'st-onboarding-seen';
 
@@ -36,13 +38,19 @@ const slides = [
   },
 ];
 
+const NAME_STEP = slides.length; // last step
+
 export default function Onboarding({ onDone }: { onDone: () => void }) {
   const [i, setI] = useState(0);
-  const last = i === slides.length - 1;
-  const Slide = slides[i];
-  const Icon = Slide.icon;
+  const [name, setName] = useState('');
+  const isNameStep = i === NAME_STEP;
+  const last = isNameStep;
+  const Slide = isNameStep ? null : slides[i];
+  const Icon = Slide?.icon ?? UserRound;
+  const totalSteps = slides.length + 1;
 
   const finish = () => {
+    setUserName(name);
     markOnboardingSeen();
     onDone();
   };
@@ -64,12 +72,32 @@ export default function Onboarding({ onDone }: { onDone: () => void }) {
         <div className="mb-8 flex h-24 w-24 items-center justify-center rounded-3xl bg-primary/10 text-primary shadow-sm">
           <Icon className="h-12 w-12" />
         </div>
-        <h2 className="text-2xl font-bold tracking-tight mb-3">{Slide.title}</h2>
-        <p className="max-w-xs text-sm text-muted-foreground leading-relaxed">{Slide.body}</p>
+        {isNameStep ? (
+          <>
+            <h2 className="text-2xl font-bold tracking-tight mb-3">What should we call you?</h2>
+            <p className="max-w-xs text-sm text-muted-foreground leading-relaxed mb-6">
+              We’ll use your name to personalize the dashboard and reminders. Stays on your device — leave blank to skip.
+            </p>
+            <Input
+              autoFocus
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') finish(); }}
+              placeholder="Your name"
+              maxLength={40}
+              className="max-w-xs h-12 text-center text-base"
+            />
+          </>
+        ) : (
+          <>
+            <h2 className="text-2xl font-bold tracking-tight mb-3">{Slide!.title}</h2>
+            <p className="max-w-xs text-sm text-muted-foreground leading-relaxed">{Slide!.body}</p>
+          </>
+        )}
       </div>
 
       <div className="flex items-center justify-center gap-1.5 pb-6">
-        {slides.map((_, idx) => (
+        {Array.from({ length: totalSteps }).map((_, idx) => (
           <span
             key={idx}
             className={cn(
