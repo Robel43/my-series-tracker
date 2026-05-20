@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor, Target, Play
+  Clapperboard, Monitor, Target, Play, AlertCircle
 } from 'lucide-react';
 import { differenceInDays } from 'date-fns';
 import { friendlyDate } from '@/lib/friendlyDate';
