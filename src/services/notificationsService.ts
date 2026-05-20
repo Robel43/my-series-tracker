@@ -1,6 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { db, type Entry } from '@/db/database';
 import { differenceInDays } from 'date-fns';
+import { getUserName } from '@/lib/userProfile';
 
 const STORAGE_KEY = 'st-notifications-enabled';
 const KEY_RELEASE_DAY = 'st-notif-release-day';
@@ -86,10 +87,11 @@ export async function scheduleReleaseReminder(entry: Entry): Promise<number | nu
       d.setDate(d.getDate() - 1);
       d.setHours(10, 0, 0, 0);
       if (d > now) {
+        const who = getUserName();
         toSchedule.push({
           id: idDayBefore(entry.id),
           at: d,
-          title: '🎬 Releases Tomorrow',
+          title: who ? `🎬 Heads up, ${who}` : '🎬 Releases Tomorrow',
           body: `${entry.title} releases ${releaseDate.toLocaleDateString()}`,
         });
       }
@@ -99,10 +101,11 @@ export async function scheduleReleaseReminder(entry: Entry): Promise<number | nu
       const d = new Date(releaseDate);
       d.setHours(9, 0, 0, 0);
       if (d > now) {
+        const who = getUserName();
         toSchedule.push({
           id: idReleaseDay(entry.id),
           at: d,
-          title: '🎉 Out Today!',
+          title: who ? `🎉 ${who}, it's out today!` : '🎉 Out Today!',
           body: `${entry.title} is out today.`,
         });
       }
@@ -199,10 +202,11 @@ export async function scheduleInactiveReminders(): Promise<number> {
 
   // Fire 1 minute from now so the user actually sees it.
   const at = new Date(now.getTime() + 60_000);
+  const who = getUserName();
   try {
     await LocalNotifications.schedule({
       notifications: stale.map(e => ({
-        title: '👀 Still watching?',
+        title: who ? `👀 Still watching, ${who}?` : '👀 Still watching?',
         body: `You haven't updated "${e.title}" in ${inactiveDays}+ days.`,
         id: idInactive(e.id!),
         schedule: { at },

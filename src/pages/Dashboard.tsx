@@ -14,6 +14,7 @@ import { differenceInDays } from 'date-fns';
 import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
 import { RatingDisplay } from '@/components/RatingDisplay';
+import { getUserName } from '@/lib/userProfile';
 
 const statusIcons: Record<EntryStatus, React.ElementType> = {
   plan_to_watch: Clock,
@@ -59,6 +60,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [statusView, setStatusView] = useState<StatusFilterType>('all');
   const data = useDashboardData(statusView);
+  const userName = getUserName();
 
   const stats = useMemo(() => [
     { label: 'Movies', value: data.totalMovies, icon: Clapperboard, gradient: 'from-blue-500/20 to-blue-600/5', iconColor: 'text-blue-500' },
@@ -79,7 +81,9 @@ export default function Dashboard() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-sm text-muted-foreground">{getGreeting()} 👋</p>
+          <p className="text-sm text-muted-foreground">
+            {getGreeting()}{userName ? `, ${userName}` : ''} 👋
+          </p>
           <h1 className="text-2xl font-bold tracking-tight">SeriesTracker</h1>
         </div>
         {data.entries.length > 0 && (
