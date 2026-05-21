@@ -11,6 +11,10 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
   Pause, Trash2, Pencil, Tag,
 } from 'lucide-react';
@@ -18,6 +22,7 @@ import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { RatingDisplay } from '@/components/RatingDisplay';
+import { useState } from 'react';
 
 const statusColors: Record<EntryStatus, string> = {
   plan_to_watch: 'bg-info/15 text-info border-info/20',
@@ -36,6 +41,7 @@ const QUICK_FILTERS = [
 
 export default function WatchList() {
   const navigate = useNavigate();
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; title: string } | null>(null);
   const {
     search, setSearch,
     typeFilter, setTypeFilter,
@@ -72,10 +78,11 @@ export default function WatchList() {
     else toast.success('+1 episode');
   };
 
-  const handleDelete = async (id: number, title: string) => {
-    if (!confirm(`Delete "${title}"?`)) return;
-    await cancelEntryReminders(id);
-    await deleteEntry(id);
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    await cancelEntryReminders(deleteTarget.id);
+    await deleteEntry(deleteTarget.id);
+    setDeleteTarget(null);
     toast.success('Entry deleted');
   };
 
@@ -305,7 +312,7 @@ export default function WatchList() {
                         )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                          onSelect={() => handleDelete(entry.id!, entry.title)}
+                          onSelect={() => setDeleteTarget({ id: entry.id!, title: entry.title })}
                           className="text-destructive focus:text-destructive"
                         >
                           <Trash2 className="h-4 w-4 mr-2" /> Delete
@@ -357,6 +364,27 @@ export default function WatchList() {
           </button>
         </div>
       )}
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{deleteTarget?.title}" will be permanently removed from your tracker.
+              This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
