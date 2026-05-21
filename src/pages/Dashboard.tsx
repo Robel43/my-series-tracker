@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor, Target, Play, AlertCircle
+  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle
 } from 'lucide-react';
 import { differenceInDays } from 'date-fns';
 import { friendlyDate } from '@/lib/friendlyDate';
@@ -61,6 +61,20 @@ export default function Dashboard() {
   const [statusView, setStatusView] = useState<StatusFilterType>('all');
   const data = useDashboardData(statusView);
   const userName = getUserName();
+
+  // "Surprise Me" — picks a random title from Plan-to-Watch (or any unfinished
+  // entry as a fallback) and opens its edit screen so the user can start it.
+  const surpriseCandidates = useMemo(() => {
+    const planned = data.entries.filter(e => e.status === 'plan_to_watch');
+    if (planned.length > 0) return planned;
+    return data.entries.filter(e => e.status !== 'completed' && e.status !== 'dropped');
+  }, [data.entries]);
+
+  const pickSurprise = () => {
+    if (surpriseCandidates.length === 0) return;
+    const pick = surpriseCandidates[Math.floor(Math.random() * surpriseCandidates.length)];
+    if (pick?.id != null) navigate(`/edit/${pick.id}`);
+  };
 
   const stats = useMemo(() => [
     { label: 'Movies', value: data.totalMovies, icon: Clapperboard, gradient: 'from-blue-500/20 to-blue-600/5', iconColor: 'text-blue-500' },
