@@ -317,6 +317,30 @@ export default function Dashboard() {
       )}
 
       {/* Upcoming Releases */}
+      {/* Surprise Me — random pick from Plan to Watch */}
+      {surpriseCandidates.length > 0 && (
+        <div>
+          <Card
+            onClick={pickSurprise}
+            className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden relative"
+          >
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-primary/5 to-transparent pointer-events-none" />
+            <CardContent className="flex items-center gap-3 p-4 relative">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary shadow-sm">
+                <Shuffle className="h-5 w-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold">Surprise Me</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Pick a random title from your {surpriseCandidates[0].status === 'plan_to_watch' ? 'Plan to Watch' : 'unfinished'} list ({surpriseCandidates.length})
+                </p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {data.entries.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Upcoming Releases</h2>
