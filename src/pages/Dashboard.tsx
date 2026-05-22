@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDashboardData, type StatusFilterType } from '@/hooks/useDashboardData';
 import { STATUS_LABELS, type EntryStatus } from '@/db/database';
@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle
+  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw
 } from 'lucide-react';
 import { differenceInDays } from 'date-fns';
 import { friendlyDate } from '@/lib/friendlyDate';
@@ -62,18 +62,78 @@ export default function Dashboard() {
   const data = useDashboardData(statusView);
   const userName = getUserName();
 
-  // "Surprise Me" — picks a random title from Plan-to-Watch (or any unfinished
-  // entry as a fallback) and opens its edit screen so the user can start it.
+  // "Surprise Me" — picks a random title from a weighted pool:
+  //  • Plan to Watch entries
+  //  • Watching series the user is behind on (new ep aired, episodes left in
+  //    season, or more seasons available)
+  // Excludes completed / dropped. Each candidate carries a "why picked" reason
+  // shown as a chip on the surprise card.
+  type SurpriseReason = 'plan' | 'new_ep' | 'season_left' | 'more_seasons';
   const surpriseCandidates = useMemo(() => {
-    const planned = data.entries.filter(e => e.status === 'plan_to_watch');
-    if (planned.length > 0) return planned;
-    return data.entries.filter(e => e.status !== 'completed' && e.status !== 'dropped');
+    const now = new Date();
+    const out: { entry: typeof data.entries[number]; reason: SurpriseReason }[] = [];
+    for (const e of data.entries) {
+      if (e.status === 'completed' || e.status === 'dropped') continue;
+      if (e.status === 'plan_to_watch') {
+        out.push({ entry: e, reason: 'plan' });
+        continue;
+      }
+      if (e.type === 'series' && e.status === 'watching') {
+        const updated = new Date(e.updatedAt || e.dateAdded);
+        const newEpOut =
+          e.nextReleaseDate &&
+          new Date(e.nextReleaseDate) < now &&
+          new Date(e.nextReleaseDate) > updated;
+        if (newEpOut) {
+          out.push({ entry: e, reason: 'new_ep' });
+          continue;
+        }
+        const cs = e.currentSeason || 1;
+        const ce = e.currentEpisode || 0;
+        if (e.episodesPerSeason && ce < e.episodesPerSeason) {
+          out.push({ entry: e, reason: 'season_left' });
+          continue;
+        }
+        if (e.totalSeasons && cs < e.totalSeasons) {
+          out.push({ entry: e, reason: 'more_seasons' });
+          continue;
+        }
+      }
+    }
+    return out;
   }, [data.entries]);
 
-  const pickSurprise = () => {
+  const [surpriseIdx, setSurpriseIdx] = useState(() =>
+    Math.floor(Math.random() * Math.max(1, 1))
+  );
+
+  // Re-seed when the pool shape changes (e.g. user adds/edits entries) so the
+  // shown pick is always valid.
+  useEffect(() => {
     if (surpriseCandidates.length === 0) return;
-    const pick = surpriseCandidates[Math.floor(Math.random() * surpriseCandidates.length)];
-    if (pick?.id != null) navigate(`/edit/${pick.id}`);
+    setSurpriseIdx(Math.floor(Math.random() * surpriseCandidates.length));
+  }, [surpriseCandidates.length]);
+
+  const currentSurprise = surpriseCandidates[surpriseIdx % Math.max(1, surpriseCandidates.length)];
+
+  const reRollSurprise = () => {
+    if (surpriseCandidates.length <= 1) return;
+    let next = surpriseIdx;
+    while (next === surpriseIdx) {
+      next = Math.floor(Math.random() * surpriseCandidates.length);
+    }
+    setSurpriseIdx(next);
+  };
+
+  const openSurprise = () => {
+    if (currentSurprise?.entry?.id != null) navigate(`/edit/${currentSurprise.entry.id}`);
+  };
+
+  const reasonLabel = (r: SurpriseReason, e: typeof data.entries[number]) => {
+    if (r === 'plan') return 'From your watchlist';
+    if (r === 'new_ep') return 'New episode out';
+    if (r === 'season_left') return `Behind on Season ${e.currentSeason || 1}`;
+    return `Season ${(e.currentSeason || 1) + 1} ready`;
   };
 
   const stats = useMemo(() => [
@@ -316,26 +376,48 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Upcoming Releases */}
-      {/* Surprise Me — random pick from Plan to Watch */}
-      {surpriseCandidates.length > 0 && (
+      {/* Surprise Me — weighted random pick (Plan to Watch + behind-on series) */}
+      {currentSurprise && (
         <div>
-          <Card
-            onClick={pickSurprise}
-            className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden relative"
-          >
+          <Card className="border-0 shadow-sm overflow-hidden relative">
             <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-primary/5 to-transparent pointer-events-none" />
-            <CardContent className="flex items-center gap-3 p-4 relative">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary shadow-sm">
-                <Shuffle className="h-5 w-5" />
+            <CardContent className="p-4 relative space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary shadow-sm">
+                  <Shuffle className="h-5 w-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] uppercase tracking-wider font-semibold text-primary">Surprise Me</p>
+                  <p className="text-sm font-semibold truncate">{currentSurprise.entry.title}</p>
+                </div>
               </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold">Surprise Me</p>
-                <p className="text-[11px] text-muted-foreground">
-                  Pick a random title from your {surpriseCandidates[0].status === 'plan_to_watch' ? 'Plan to Watch' : 'unfinished'} list ({surpriseCandidates.length})
-                </p>
+              <div className="flex items-center justify-between gap-2">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] font-semibold bg-primary/10 text-primary border-primary/20"
+                >
+                  {reasonLabel(currentSurprise.reason, currentSurprise.entry)}
+                </Badge>
+                <div className="flex items-center gap-1.5">
+                  {surpriseCandidates.length > 1 && (
+                    <button
+                      onClick={reRollSurprise}
+                      aria-label="Pick another"
+                      className="flex items-center gap-1 rounded-full bg-secondary/70 hover:bg-secondary px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Re-roll
+                    </button>
+                  )}
+                  <button
+                    onClick={openSurprise}
+                    className="flex items-center gap-1 rounded-full bg-primary text-primary-foreground px-3 py-1 text-[11px] font-semibold hover:bg-primary/90 transition-colors"
+                  >
+                    Open
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
+                </div>
               </div>
-              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
             </CardContent>
           </Card>
         </div>
