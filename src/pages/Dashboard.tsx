@@ -401,6 +401,53 @@ export default function Dashboard() {
         </div>
       )}
 
+      {/* Surprise Me — weighted random pick (Plan to Watch + behind-on series) */}
+      {currentSurprise && (
+        <div>
+          <Card className="border-0 shadow-sm overflow-hidden relative">
+            <div className="absolute inset-0 bg-gradient-to-br from-primary/20 via-primary/5 to-transparent pointer-events-none" />
+            <CardContent className="p-4 relative space-y-3">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary/15 text-primary shadow-sm">
+                  <Shuffle className="h-5 w-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-[11px] uppercase tracking-wider font-semibold text-primary">Surprise Me</p>
+                  <p className="text-sm font-semibold truncate">{currentSurprise.entry.title}</p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] font-semibold bg-primary/10 text-primary border-primary/20"
+                >
+                  {reasonLabel(currentSurprise.reason, currentSurprise.entry)}
+                </Badge>
+                <div className="flex items-center gap-1.5">
+                  {surpriseCandidates.length > 1 && (
+                    <button
+                      onClick={reRollSurprise}
+                      aria-label="Pick another"
+                      className="flex items-center gap-1 rounded-full bg-secondary/70 hover:bg-secondary px-2.5 py-1 text-[11px] font-medium text-muted-foreground transition-colors"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Re-roll
+                    </button>
+                  )}
+                  <button
+                    onClick={openSurprise}
+                    className="flex items-center gap-1 rounded-full bg-primary text-primary-foreground px-3 py-1 text-[11px] font-semibold hover:bg-primary/90 transition-colors"
+                  >
+                    Open
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {data.entries.length > 0 && (
         <div>
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">Upcoming Releases</h2>
