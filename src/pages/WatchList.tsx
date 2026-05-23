@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useWatchListFilters } from '@/hooks/useWatchListFilters';
 import { STATUS_LABELS, type EntryStatus } from '@/db/database';
-import { quickStatusChange, incrementEpisode, deleteEntry } from '@/services/entriesService';
+import { quickStatusChange, incrementEpisode, deleteEntry, togglePinned } from '@/services/entriesService';
 import { cancelEntryReminders } from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,8 +16,9 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
-  Pause, Trash2, Pencil, Tag,
+  Pause, Trash2, Pencil, Tag, Pin,
 } from 'lucide-react';
+import { getEntryColorHsl } from '@/db/database';
 import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -83,7 +84,12 @@ export default function WatchList() {
     await cancelEntryReminders(deleteTarget.id);
     await deleteEntry(deleteTarget.id);
     setDeleteTarget(null);
-    toast.success('Entry deleted');
+    toast.success('Moved to Trash', { description: 'Restore from Settings → Trash within 30 days' });
+  };
+
+  const handleTogglePin = async (id: number) => {
+    const next = await togglePinned(id);
+    toast.success(next ? 'Pinned to favourites' : 'Unpinned');
   };
 
   return (
@@ -213,20 +219,36 @@ export default function WatchList() {
         {filtered.map((entry) => (
           <Card
             key={entry.id}
-            className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform"
+            className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden border-l-4"
             onClick={() => navigate(`/edit/${entry.id}`)}
+            style={{
+              borderLeftColor: getEntryColorHsl(entry.colorTag)
+                ? `hsl(${getEntryColorHsl(entry.colorTag)})`
+                : 'transparent',
+            }}
           >
             <CardContent className="p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-3 min-w-0 flex-1">
-                  <div className={cn(
-                    'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
-                    entry.type === 'movie' ? 'bg-blue-500/10 text-blue-500' : 'bg-violet-500/10 text-violet-500'
-                  )}>
-                    {entry.type === 'movie' ? <Film className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
-                  </div>
+                  {entry.coverArt ? (
+                    <img
+                      src={entry.coverArt}
+                      alt={entry.title}
+                      className="h-12 w-9 shrink-0 rounded-lg object-cover bg-secondary"
+                    />
+                  ) : (
+                    <div className={cn(
+                      'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl',
+                      entry.type === 'movie' ? 'bg-blue-500/10 text-blue-500' : 'bg-violet-500/10 text-violet-500'
+                    )}>
+                      {entry.type === 'movie' ? <Film className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold truncate">{entry.title}</p>
+                    <p className="text-sm font-semibold truncate flex items-center gap-1">
+                      {entry.pinned && <Star className="h-3 w-3 text-amber-500 fill-current shrink-0" />}
+                      <span className="truncate">{entry.title}</span>
+                    </p>
                     <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                       <Badge variant="outline" className={cn('text-[10px] px-1.5 py-0', statusColors[entry.status])}>
                         {STATUS_LABELS[entry.status]}
@@ -290,6 +312,9 @@ export default function WatchList() {
                         <DropdownMenuItem onSelect={() => navigate(`/edit/${entry.id}`)}>
                           <Pencil className="h-4 w-4 mr-2" /> Edit
                         </DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => handleTogglePin(entry.id!)}>
+                          <Pin className="h-4 w-4 mr-2" /> {entry.pinned ? 'Unpin' : 'Pin to favourites'}
+                        </DropdownMenuItem>
                         {entry.type === 'series' && entry.status === 'watching' && (
                           <DropdownMenuItem onSelect={() => handleIncrementEp(entry.id!)}>
                             <SkipForward className="h-4 w-4 mr-2" /> +1 Episode
@@ -315,7 +340,7 @@ export default function WatchList() {
                           onSelect={() => setDeleteTarget({ id: entry.id!, title: entry.title })}
                           className="text-destructive focus:text-destructive"
                         >
-                          <Trash2 className="h-4 w-4 mr-2" /> Delete
+                          <Trash2 className="h-4 w-4 mr-2" /> Move to Trash
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -368,10 +393,10 @@ export default function WatchList() {
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this entry?</AlertDialogTitle>
+            <AlertDialogTitle>Move to Trash?</AlertDialogTitle>
             <AlertDialogDescription>
-              "{deleteTarget?.title}" will be permanently removed from your tracker.
-              This cannot be undone.
+              "{deleteTarget?.title}" will be moved to the Trash. You can restore it
+              from Settings → Trash within 30 days, after which it is permanently deleted.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -380,7 +405,7 @@ export default function WatchList() {
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              Move to Trash
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
