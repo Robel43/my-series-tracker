@@ -16,7 +16,9 @@ export function useWatchListFilters() {
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
   const [tagFilter, setTagFilter] = useState<string>('all');
 
-  const entries = useLiveQuery(() => db.entries.toArray()) ?? [];
+  const allEntries = useLiveQuery(() => db.entries.toArray()) ?? [];
+  // Trash items never appear in the watch list.
+  const entries = useMemo(() => allEntries.filter(e => !e.deletedAt), [allEntries]);
   const platforms = useLiveQuery(() => db.platforms.toArray()) ?? [];
 
   // All unique tags currently in use, sorted alphabetically.

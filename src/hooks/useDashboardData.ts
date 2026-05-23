@@ -21,10 +21,13 @@ export interface DashboardData {
   topRated: Entry[];
   recentlyCompleted: Entry[];
   platformCounts: [string, number][];
+  pinned: Entry[];
 }
 
 export function useDashboardData(statusView: StatusFilterType): DashboardData {
-  const entries = useLiveQuery(() => db.entries.toArray()) ?? [];
+  const allEntries = useLiveQuery(() => db.entries.toArray()) ?? [];
+  // Soft-deleted entries live in the Trash and never appear in normal views.
+  const entries = useMemo(() => allEntries.filter(e => !e.deletedAt), [allEntries]);
 
   return useMemo(() => {
     const totalMovies = entries.filter(e => e.type === 'movie').length;
@@ -109,6 +112,14 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       .sort((a, b) => b.rating - a.rating)
       .slice(0, 4);
 
+    // Pinned favourites — user-curated row.
+    const pinned = entries
+      .filter(e => e.pinned)
+      .sort((a, b) =>
+        new Date(b.updatedAt || b.dateAdded).getTime() -
+        new Date(a.updatedAt || a.dateAdded).getTime()
+      );
+
     return {
       entries,
       totalMovies,
@@ -125,6 +136,7 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       topRated,
       recentlyCompleted,
       platformCounts,
+      pinned,
     };
   }, [entries, statusView]);
 }
