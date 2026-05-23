@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useTheme } from '@/hooks/useTheme';
 import { db } from '@/db/database';
@@ -25,7 +26,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
-  AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson, UserRound,
+  AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson, UserRound, ChevronRight,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -33,7 +34,11 @@ import { getUserName, setUserName } from '@/lib/userProfile';
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
+  const navigate = useNavigate();
   const platforms = useLiveQuery(() => db.platforms.toArray()) ?? [];
+  const trashCount = useLiveQuery(async () =>
+    (await db.entries.toArray()).filter(e => !!e.deletedAt).length
+  ) ?? 0;
   const [editingPlatform, setEditingPlatform] = useState<{ id: number; name: string } | null>(null);
   const [importMode, setImportMode] = useState<ImportMode>('merge');
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -392,6 +397,30 @@ export default function SettingsPage() {
                 </div>
               </DialogContent>
             </Dialog>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Trash */}
+      <div>
+        <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Library</h2>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-0">
+            <button
+              onClick={() => navigate('/trash')}
+              className="flex w-full items-center gap-3 p-4 text-left hover:bg-secondary/40 transition-colors rounded-lg"
+            >
+              <Trash2 className="h-5 w-5 text-primary" />
+              <div className="flex-1">
+                <p className="text-sm font-medium">Trash</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {trashCount === 0
+                    ? 'Empty — deleted entries kept for 30 days'
+                    : `${trashCount} item${trashCount === 1 ? '' : 's'} · restore within 30 days`}
+                </p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </button>
           </CardContent>
         </Card>
       </div>
