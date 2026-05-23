@@ -1,6 +1,10 @@
 import { db, type Entry, type EntryStatus, type EntryType } from '@/db/database';
 import { isFuture } from 'date-fns';
 
+// Soft-delete retention window. Items in the Trash older than this are
+// permanently purged on app start.
+export const TRASH_RETENTION_DAYS = 30;
+
 // ─── CRUD ──────────────────────────────────────────────
 
 export async function createEntry(data: Omit<Entry, 'id' | 'dateAdded' | 'updatedAt'>): Promise<number> {
@@ -33,7 +37,48 @@ export async function updateEntry(id: number, data: Partial<Omit<Entry, 'id'>>):
 }
 
 export async function deleteEntry(id: number): Promise<void> {
+  // Soft-delete: move to Trash. Use permanentlyDeleteEntry for a hard
+  // delete (used by Trash and the auto-purge).
+  await db.entries.update(id, { deletedAt: new Date() });
+}
+
+export async function permanentlyDeleteEntry(id: number): Promise<void> {
   await db.entries.delete(id);
+}
+
+export async function restoreEntry(id: number): Promise<void> {
+  await db.entries.update(id, { deletedAt: undefined, updatedAt: new Date() });
+}
+
+export async function listTrash(): Promise<Entry[]> {
+  const all = await db.entries.toArray();
+  return all
+    .filter(e => !!e.deletedAt)
+    .sort((a, b) => new Date(b.deletedAt!).getTime() - new Date(a.deletedAt!).getTime());
+}
+
+export async function emptyTrash(): Promise<number> {
+  const trashed = await listTrash();
+  await db.entries.bulkDelete(trashed.map(e => e.id!).filter(Boolean));
+  return trashed.length;
+}
+
+export async function purgeExpiredTrash(): Promise<number> {
+  const cutoff = Date.now() - TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+  const all = await db.entries.toArray();
+  const expired = all.filter(e => e.deletedAt && new Date(e.deletedAt).getTime() < cutoff);
+  if (expired.length) {
+    await db.entries.bulkDelete(expired.map(e => e.id!).filter(Boolean));
+  }
+  return expired.length;
+}
+
+export async function togglePinned(id: number): Promise<boolean> {
+  const e = await db.entries.get(id);
+  if (!e) return false;
+  const next = !e.pinned;
+  await db.entries.update(id, { pinned: next, updatedAt: new Date() });
+  return next;
 }
 
 export async function getEntry(id: number): Promise<Entry | undefined> {
