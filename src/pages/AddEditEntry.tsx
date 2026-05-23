@@ -22,6 +22,10 @@ import { TagInput } from '@/components/TagInput';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/db/database';
 import { RatingDisplay } from '@/components/RatingDisplay';
+import { CoverArtPicker } from '@/components/CoverArtPicker';
+import { ColorTagPicker } from '@/components/ColorTagPicker';
+import { Switch } from '@/components/ui/switch';
+import { Star } from 'lucide-react';
 
 export default function AddEditEntry() {
   const { id } = useParams();
@@ -34,6 +38,9 @@ export default function AddEditEntry() {
   const type = watch('type');
   const rating = watch('rating');
   const nextReleaseDate = watch('nextReleaseDate');
+  const coverArt = watch('coverArt');
+  const colorTag = watch('colorTag');
+  const pinned = watch('pinned');
 
   // Suggest tags already used elsewhere in the app for autocomplete chips.
   const allEntries = useLiveQuery(() => db.entries.toArray()) ?? [];
@@ -100,6 +107,15 @@ export default function AddEditEntry() {
         )}
 
         <div className="space-y-3">
+          {/* Cover art */}
+          <div className="space-y-1.5">
+            <Label>Cover Art</Label>
+            <CoverArtPicker
+              value={coverArt}
+              onChange={(v) => setValue('coverArt', v, { shouldDirty: true })}
+            />
+          </div>
+
           {/* Title */}
           <div className="space-y-1.5">
             <Label>Title</Label>
@@ -300,11 +316,37 @@ export default function AddEditEntry() {
             />
           </div>
 
+          {/* Color tag */}
+          <div className="space-y-1.5">
+            <Label>Color Tag</Label>
+            <ColorTagPicker
+              value={colorTag}
+              onChange={(k) => setValue('colorTag', k, { shouldDirty: true })}
+            />
+          </div>
+
+          {/* Pinned */}
+          <Card className="border-0 shadow-sm">
+            <CardContent className="flex items-center justify-between p-4">
+              <div className="flex items-center gap-3">
+                <Star className={cn('h-5 w-5', pinned ? 'text-amber-500 fill-current' : 'text-muted-foreground')} />
+                <div>
+                  <Label className="text-sm font-medium">Pin to favourites</Label>
+                  <p className="text-[11px] text-muted-foreground">Show in the pinned row on Dashboard</p>
+                </div>
+              </div>
+              <Switch
+                checked={!!pinned}
+                onCheckedChange={(v) => setValue('pinned', v, { shouldDirty: true })}
+              />
+            </CardContent>
+          </Card>
+
           {/* Actions */}
           <div className="flex gap-3 pt-1">
             {isEdit && (
               <Button type="button" variant="destructive" onClick={onDelete} className="flex-1">
-                <Trash2 className="h-4 w-4 mr-1" /> Delete
+                <Trash2 className="h-4 w-4 mr-1" /> Move to Trash
               </Button>
             )}
             <Button type="submit" className="flex-1">

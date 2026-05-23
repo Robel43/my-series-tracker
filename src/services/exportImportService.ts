@@ -22,6 +22,10 @@ const entrySchema = z.object({
   episodesPerSeason: z.number().min(0).nullable().optional(),
   nextReleaseDate: z.string().or(z.date()).nullable().optional(),
   tags: z.array(z.string()).optional(),
+  coverArt: z.string().optional(),
+  colorTag: z.string().optional(),
+  pinned: z.boolean().optional(),
+  deletedAt: z.string().or(z.date()).nullable().optional(),
 });
 
 const exportSchema = z.object({
@@ -40,15 +44,17 @@ export async function exportData(): Promise<string> {
   const platforms = await db.platforms.toArray();
 
   const data: ExportData = {
-    version: 4,
+    version: 5,
     exportedAt: new Date().toISOString(),
     entries: entries.map(({ id, notificationId, ...rest }) => ({
       ...rest,
       tags: rest.tags ?? [],
+      pinned: !!rest.pinned,
       dateAdded: rest.dateAdded instanceof Date ? rest.dateAdded.toISOString() : String(rest.dateAdded),
       updatedAt: rest.updatedAt instanceof Date ? rest.updatedAt.toISOString() : String(rest.updatedAt || ''),
       completedAt: rest.completedAt instanceof Date ? rest.completedAt.toISOString() : rest.completedAt ? String(rest.completedAt) : null,
       nextReleaseDate: rest.nextReleaseDate instanceof Date ? rest.nextReleaseDate.toISOString() : rest.nextReleaseDate ? String(rest.nextReleaseDate) : null,
+      deletedAt: rest.deletedAt instanceof Date ? rest.deletedAt.toISOString() : rest.deletedAt ? String(rest.deletedAt) : null,
     })),
     platforms: platforms.map(({ id, ...rest }) => rest),
   };
@@ -122,6 +128,10 @@ export async function importData(jsonString: string, mode: ImportMode): Promise<
         episodesPerSeason: entry.episodesPerSeason ?? undefined,
         nextReleaseDate: entry.nextReleaseDate ? new Date(entry.nextReleaseDate) : undefined,
         tags: Array.isArray(entry.tags) ? entry.tags : [],
+        coverArt: entry.coverArt,
+        colorTag: entry.colorTag,
+        pinned: !!entry.pinned,
+        deletedAt: entry.deletedAt ? new Date(entry.deletedAt) : undefined,
       };
 
       if (mode === 'merge') {

@@ -23,6 +23,9 @@ export const entryFormSchema = z.object({
   episodesPerSeason: z.coerce.number().int().min(0, 'Cannot be negative').max(9999).nullable().optional(),
   nextReleaseDate: z.date().nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  coverArt: z.string().optional(),
+  colorTag: z.string().optional(),
+  pinned: z.boolean().default(false),
 }).refine(data => {
   if (data.type === 'series' && data.totalSeasons != null && data.currentSeason != null && data.totalSeasons > 0) {
     return data.currentSeason <= data.totalSeasons;
@@ -45,6 +48,9 @@ const defaultValues: EntryFormData = {
   episodesPerSeason: null,
   nextReleaseDate: null,
   tags: [],
+  coverArt: undefined,
+  colorTag: 'none',
+  pinned: false,
 };
 
 export function useEntryForm(editId?: string) {
@@ -79,6 +85,9 @@ export function useEntryForm(editId?: string) {
         episodesPerSeason: existingEntry.episodesPerSeason ?? null,
         nextReleaseDate: existingEntry.nextReleaseDate ? new Date(existingEntry.nextReleaseDate) : null,
         tags: existingEntry.tags ?? [],
+        coverArt: existingEntry.coverArt,
+        colorTag: existingEntry.colorTag || 'none',
+        pinned: !!existingEntry.pinned,
       });
     }
   }, [existingEntry, reset]);
@@ -92,6 +101,9 @@ export function useEntryForm(editId?: string) {
       rating: data.rating,
       notes: data.notes,
       tags: (data.tags ?? []).map((t) => t.trim()).filter(Boolean),
+      coverArt: data.coverArt || undefined,
+      colorTag: data.colorTag && data.colorTag !== 'none' ? data.colorTag : undefined,
+      pinned: !!data.pinned,
       ...(data.type === 'series' && {
         totalSeasons: data.totalSeasons ?? undefined,
         currentSeason: data.currentSeason ?? undefined,

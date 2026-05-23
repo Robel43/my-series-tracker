@@ -7,10 +7,12 @@ import WatchList from "./pages/WatchList";
 import AddEditEntry from "./pages/AddEditEntry";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
+import TrashPage from "./pages/TrashPage";
 import { useTheme } from "@/hooks/useTheme";
 import { useEffect, useState } from "react";
 import { initNotifications } from "@/services/notificationsService";
 import Onboarding, { hasSeenOnboarding } from "@/components/Onboarding";
+import { purgeExpiredTrash } from "@/services/entriesService";
 
 const App = () => {
   useTheme();
@@ -18,6 +20,8 @@ const App = () => {
 
   useEffect(() => {
     initNotifications();
+    // Auto-purge entries that have been in the Trash for >30 days.
+    purgeExpiredTrash().catch(() => {});
   }, []);
 
   return (
@@ -32,6 +36,7 @@ const App = () => {
             <Route path="/add" element={<AddEditEntry />} />
             <Route path="/edit/:id" element={<AddEditEntry />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/trash" element={<TrashPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />

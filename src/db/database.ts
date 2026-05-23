@@ -23,6 +23,16 @@ export interface Entry {
   notificationId?: number;
   // Lightweight free-form tags (e.g. Anime, Drama, Comedy).
   tags?: string[];
+  // ── Personal library extras ───────────────────────────
+  // Base64 data URL for cover art (picked from device gallery).
+  coverArt?: string;
+  // Semantic color key for color-coded entries (see ENTRY_COLORS).
+  colorTag?: string;
+  // Pinned to favourites row on Dashboard.
+  pinned?: boolean;
+  // Soft-delete timestamp. When set the entry lives in the Trash and is
+  // hidden from all normal queries. Purged after 30 days.
+  deletedAt?: Date;
 }
 
 export interface Platform {
@@ -71,6 +81,18 @@ class SeriesTrackerDB extends Dexie {
         if (!Array.isArray(entry.tags)) entry.tags = [];
       });
     });
+
+    // v5: add coverArt (base64), colorTag, pinned, deletedAt for the
+    // personal library features (cover art, color coding, pinned
+    // favourites, soft-delete trash).
+    this.version(5).stores({
+      entries: '++id, title, type, status, platform, rating, dateAdded, updatedAt, completedAt, deletedAt, pinned, *tags',
+      platforms: '++id, &name',
+    }).upgrade(tx => {
+      return tx.table('entries').toCollection().modify(entry => {
+        if (entry.pinned === undefined) entry.pinned = false;
+      });
+    });
   }
 }
 
@@ -97,3 +119,23 @@ export const STATUS_LABELS: Record<EntryStatus, string> = {
   dropped: 'Dropped',
   on_hold: 'On Hold',
 };
+
+// ─── Entry color coding ──────────────────────────────
+// Used for color-coded entries (left border accent + tinted icon tile).
+export const ENTRY_COLORS: { key: string; label: string; hsl: string }[] = [
+  { key: 'none',    label: 'None',    hsl: '0 0% 60%' },
+  { key: 'red',     label: 'Red',     hsl: '0 75% 58%' },
+  { key: 'orange',  label: 'Orange',  hsl: '24 90% 55%' },
+  { key: 'amber',   label: 'Amber',   hsl: '42 95% 55%' },
+  { key: 'green',   label: 'Green',   hsl: '142 65% 45%' },
+  { key: 'teal',    label: 'Teal',    hsl: '175 65% 42%' },
+  { key: 'blue',    label: 'Blue',    hsl: '210 80% 55%' },
+  { key: 'violet',  label: 'Violet',  hsl: '265 70% 60%' },
+  { key: 'pink',    label: 'Pink',    hsl: '330 75% 60%' },
+];
+
+export function getEntryColorHsl(key?: string): string | null {
+  if (!key || key === 'none') return null;
+  const c = ENTRY_COLORS.find(c => c.key === key);
+  return c ? c.hsl : null;
+}

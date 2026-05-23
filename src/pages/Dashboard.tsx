@@ -8,8 +8,9 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw
+  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw, Pin
 } from 'lucide-react';
+import { getEntryColorHsl } from '@/db/database';
 import { differenceInDays } from 'date-fns';
 import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
@@ -191,6 +192,52 @@ export default function Dashboard() {
           </Card>
         ))}
       </div>
+
+      {/* Pinned favourites */}
+      {data.pinned.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <Pin className="h-3.5 w-3.5 text-amber-500" /> Pinned
+            </h2>
+            <span className="text-[10px] text-muted-foreground tabular-nums">{data.pinned.length}</span>
+          </div>
+          <div className="-mx-4 px-4 overflow-x-auto">
+            <div className="flex gap-2 pb-1">
+              {data.pinned.map((entry) => {
+                const color = getEntryColorHsl(entry.colorTag);
+                return (
+                  <button
+                    key={entry.id}
+                    onClick={() => navigate(`/edit/${entry.id}`)}
+                    className="shrink-0 w-28 text-left rounded-xl bg-card shadow-sm overflow-hidden active:scale-[0.97] transition-transform border-l-4"
+                    style={{ borderLeftColor: color ? `hsl(${color})` : 'transparent' }}
+                  >
+                    <div className="relative aspect-[2/3] bg-secondary/60">
+                      {entry.coverArt ? (
+                        <img src={entry.coverArt} alt={entry.title} className="absolute inset-0 h-full w-full object-cover" />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center text-muted-foreground">
+                          {entry.type === 'movie' ? <Film className="h-7 w-7" /> : <Tv className="h-7 w-7" />}
+                        </div>
+                      )}
+                      <div className="absolute top-1.5 right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-amber-500/95 text-white shadow">
+                        <Star className="h-3 w-3 fill-current" />
+                      </div>
+                    </div>
+                    <div className="p-2">
+                      <p className="text-[11px] font-semibold truncate">{entry.title}</p>
+                      {entry.rating > 0 && (
+                        <p className="text-[10px] text-muted-foreground">★ {entry.rating}</p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Status Breakdown */}
       {data.entries.length > 0 && (
