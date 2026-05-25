@@ -339,6 +339,60 @@ export default function SettingsPage() {
                   </SelectContent>
                 </Select>
               </div>
+
+              <div className="h-px bg-border/60 -mx-3" />
+
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1">
+                  <Label className="text-sm font-medium">Weekly catch-up digest</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Summary of series you're behind on
+                  </p>
+                </div>
+                <Switch
+                  checked={reminderPrefs.weeklyDigest}
+                  onCheckedChange={(v) => updatePrefs({ weeklyDigest: v })}
+                />
+              </div>
+              <div
+                className={cn(
+                  'grid grid-cols-2 gap-2 transition-opacity',
+                  !reminderPrefs.weeklyDigest && 'opacity-40 pointer-events-none',
+                )}
+              >
+                <Select
+                  value={String(reminderPrefs.weeklyDigestDay)}
+                  onValueChange={(v) => updatePrefs({ weeklyDigestDay: Number(v) })}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-background border-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Sunday</SelectItem>
+                    <SelectItem value="1">Monday</SelectItem>
+                    <SelectItem value="2">Tuesday</SelectItem>
+                    <SelectItem value="3">Wednesday</SelectItem>
+                    <SelectItem value="4">Thursday</SelectItem>
+                    <SelectItem value="5">Friday</SelectItem>
+                    <SelectItem value="6">Saturday</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={String(reminderPrefs.weeklyDigestHour)}
+                  onValueChange={(v) => updatePrefs({ weeklyDigestHour: Number(v) })}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-background border-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Array.from({ length: 24 }, (_, h) => (
+                      <SelectItem key={h} value={String(h)}>
+                        {h.toString().padStart(2, '0')}:00
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <Button
