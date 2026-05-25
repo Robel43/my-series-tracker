@@ -7,6 +7,9 @@ const STORAGE_KEY = 'st-notifications-enabled';
 const KEY_RELEASE_DAY = 'st-notif-release-day';
 const KEY_DAY_BEFORE = 'st-notif-day-before';
 const KEY_INACTIVE_DAYS = 'st-notif-inactive-days'; // '' = off, otherwise number
+const KEY_WEEKLY_DIGEST = 'st-notif-weekly-digest';
+const KEY_WEEKLY_DIGEST_DAY = 'st-notif-weekly-digest-day'; // 0=Sun..6=Sat
+const KEY_WEEKLY_DIGEST_HOUR = 'st-notif-weekly-digest-hour'; // 0-23
 
 /** Check if user has enabled notifications in settings (defaults to true). */
 export function areNotificationsEnabled(): boolean {
@@ -24,6 +27,9 @@ export interface ReminderPrefs {
   releaseDay: boolean;
   dayBefore: boolean;
   inactiveDays: number; // 0 = disabled
+  weeklyDigest: boolean;
+  weeklyDigestDay: number; // 0=Sun..6=Sat
+  weeklyDigestHour: number; // 0..23
 }
 
 export function getReminderPrefs(): ReminderPrefs {
@@ -31,6 +37,9 @@ export function getReminderPrefs(): ReminderPrefs {
     releaseDay: localStorage.getItem(KEY_RELEASE_DAY) !== 'false',
     dayBefore: localStorage.getItem(KEY_DAY_BEFORE) !== 'false',
     inactiveDays: Number(localStorage.getItem(KEY_INACTIVE_DAYS) || 0) || 0,
+    weeklyDigest: localStorage.getItem(KEY_WEEKLY_DIGEST) === 'true',
+    weeklyDigestDay: Number(localStorage.getItem(KEY_WEEKLY_DIGEST_DAY) ?? 0),
+    weeklyDigestHour: Number(localStorage.getItem(KEY_WEEKLY_DIGEST_HOUR) ?? 9),
   };
 }
 
@@ -38,6 +47,9 @@ export function setReminderPrefs(prefs: Partial<ReminderPrefs>): void {
   if (prefs.releaseDay !== undefined) localStorage.setItem(KEY_RELEASE_DAY, String(prefs.releaseDay));
   if (prefs.dayBefore !== undefined) localStorage.setItem(KEY_DAY_BEFORE, String(prefs.dayBefore));
   if (prefs.inactiveDays !== undefined) localStorage.setItem(KEY_INACTIVE_DAYS, String(prefs.inactiveDays));
+  if (prefs.weeklyDigest !== undefined) localStorage.setItem(KEY_WEEKLY_DIGEST, String(prefs.weeklyDigest));
+  if (prefs.weeklyDigestDay !== undefined) localStorage.setItem(KEY_WEEKLY_DIGEST_DAY, String(prefs.weeklyDigestDay));
+  if (prefs.weeklyDigestHour !== undefined) localStorage.setItem(KEY_WEEKLY_DIGEST_HOUR, String(prefs.weeklyDigestHour));
 }
 
 export async function requestPermission(): Promise<boolean> {
@@ -61,6 +73,7 @@ export async function requestPermission(): Promise<boolean> {
 const NID_DAY_BEFORE = 100_000;
 const NID_RELEASE_DAY = 200_000;
 const NID_INACTIVE = 300_000;
+const NID_WEEKLY_DIGEST = 400_001;
 const idDayBefore = (entryId: number) => NID_DAY_BEFORE + entryId;
 const idReleaseDay = (entryId: number) => NID_RELEASE_DAY + entryId;
 const idInactive = (entryId: number) => NID_INACTIVE + entryId;
@@ -173,6 +186,8 @@ export async function rescheduleAllReminders(): Promise<{ scheduled: number; ski
 
   // Also refresh inactive reminders.
   await scheduleInactiveReminders();
+  // And the weekly catch-up digest.
+  await scheduleWeeklyDigest();
 
   return { scheduled, skipped };
 }
@@ -224,4 +239,94 @@ export async function initNotifications(): Promise<void> {
   await requestPermission();
   // Best-effort: queue inactivity nudges on app launch.
   scheduleInactiveReminders().catch(() => {});
+  // Best-effort: ensure the weekly digest is scheduled.
+  scheduleWeeklyDigest().catch(() => {});
+}
+
+/**
+ * Compute the next occurrence of a given weekday/hour, strictly in the future.
+ */
+function nextWeekdayAt(dayOfWeek: number, hour: number): Date {
+  const now = new Date();
+  const target = new Date(now);
+  target.setHours(hour, 0, 0, 0);
+  const diff = (dayOfWeek - now.getDay() + 7) % 7;
+  target.setDate(now.getDate() + diff);
+  if (target <= now) target.setDate(target.getDate() + 7);
+  return target;
+}
+
+/**
+ * Weekly "Catch up" digest: one recurring notification summarising series the
+ * user is behind on. Fires at the configured weekday + hour and repeats weekly.
+ * Rebuilds the message each time it's scheduled (so it reflects current state
+ * at scheduling time; the next reschedule refreshes it).
+ */
+export async function scheduleWeeklyDigest(): Promise<boolean> {
+  // Always cancel any prior digest so toggling off actually clears it.
+  try {
+    await LocalNotifications.cancel({ notifications: [{ id: NID_WEEKLY_DIGEST }] });
+  } catch { /* ignore */ }
+
+  if (!areNotificationsEnabled()) return false;
+  const { weeklyDigest, weeklyDigestDay, weeklyDigestHour } = getReminderPrefs();
+  if (!weeklyDigest) return false;
+
+  const granted = await requestPermission();
+  if (!granted) return false;
+
+  // Find series the user is behind on (same heuristic as the dashboard).
+  const entries = await db.entries.toArray();
+  const now = new Date();
+  const behind = entries.filter(e => {
+    if (e.deletedAt) return false;
+    if (e.status !== 'watching') return false;
+    if (e.type !== 'series') return false;
+    const updated = new Date(e.updatedAt || e.dateAdded);
+    const stale = differenceInDays(now, updated) >= 7;
+    const releasedSince =
+      e.nextReleaseDate &&
+      new Date(e.nextReleaseDate) < now &&
+      new Date(e.nextReleaseDate) > updated;
+    const epsLeft =
+      e.episodesPerSeason != null &&
+      e.currentEpisode != null &&
+      e.currentEpisode < e.episodesPerSeason;
+    const seasonsLeft =
+      e.totalSeasons != null &&
+      e.currentSeason != null &&
+      e.currentSeason < e.totalSeasons;
+    return stale || releasedSince || epsLeft || seasonsLeft;
+  });
+
+  const at = nextWeekdayAt(weeklyDigestDay, weeklyDigestHour);
+  const who = getUserName();
+  const count = behind.length;
+
+  let title: string;
+  let body: string;
+  if (count === 0) {
+    title = who ? `📺 All caught up, ${who}!` : '📺 All caught up!';
+    body = "Nothing to catch up on this week. Time to start something new?";
+  } else {
+    title = who ? `📺 Catch up, ${who}` : '📺 Weekly catch up';
+    const sample = behind.slice(0, 3).map(e => e.title).join(', ');
+    const extra = count > 3 ? ` and ${count - 3} more` : '';
+    body = `${count} series to catch up on: ${sample}${extra}.`;
+  }
+
+  try {
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: NID_WEEKLY_DIGEST,
+        title,
+        body,
+        schedule: { at, repeats: true, every: 'week' },
+        extra: { kind: 'weekly_digest' },
+      }],
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
