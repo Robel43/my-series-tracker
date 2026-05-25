@@ -11,7 +11,7 @@ import {
 } from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
-  getReminderPrefs, setReminderPrefs, type ReminderPrefs,
+  getReminderPrefs, setReminderPrefs, scheduleWeeklyDigest, type ReminderPrefs,
 } from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -201,6 +201,14 @@ export default function SettingsPage() {
     const next = { ...reminderPrefs, ...patch };
     setReminderPrefs(patch);
     setReminderPrefsState(next);
+    // Weekly digest changes need to (re)schedule the recurring notification.
+    if (
+      patch.weeklyDigest !== undefined ||
+      patch.weeklyDigestDay !== undefined ||
+      patch.weeklyDigestHour !== undefined
+    ) {
+      scheduleWeeklyDigest().catch(() => {});
+    }
   };
 
   const handleReschedule = async () => {
