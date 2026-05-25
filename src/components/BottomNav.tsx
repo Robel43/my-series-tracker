@@ -1,11 +1,12 @@
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, List, Plus, Settings } from 'lucide-react';
+import { LayoutDashboard, List, Plus, Settings, Trophy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const tabs = [
   { path: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { path: '/list', icon: List, label: 'Watch List' },
   { path: '/add', icon: Plus, label: 'Add', fab: true },
+  { path: '/completed', icon: Trophy, label: 'Completed' },
   { path: '/settings', icon: Settings, label: 'Settings' },
 ];
 
