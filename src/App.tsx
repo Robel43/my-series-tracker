@@ -8,6 +8,7 @@ import AddEditEntry from "./pages/AddEditEntry";
 import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
 import TrashPage from "./pages/TrashPage";
+import CompletedPage from "./pages/CompletedPage";
 import { useTheme } from "@/hooks/useTheme";
 import { useEffect, useState } from "react";
 import { initNotifications } from "@/services/notificationsService";
@@ -37,6 +38,7 @@ const App = () => {
             <Route path="/edit/:id" element={<AddEditEntry />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/trash" element={<TrashPage />} />
+            <Route path="/completed" element={<CompletedPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
