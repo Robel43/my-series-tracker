@@ -27,13 +27,14 @@ import {
 import {
   Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
   AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson, UserRound, ChevronRight,
+  Palette, LayoutGrid, Smartphone, Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { getUserName, setUserName } from '@/lib/userProfile';
 
 export default function SettingsPage() {
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, accent, setAccent, oled, setOled, presets, isDark } = useTheme();
   const navigate = useNavigate();
   const platforms = useLiveQuery(() => db.platforms.toArray()) ?? [];
   const trashCount = useLiveQuery(async () =>
