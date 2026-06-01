@@ -1,0 +1,17 @@
+<!-- Add these inside <application> in android/app/src/main/AndroidManifest.xml -->
+
+<receiver
+    android:name=".UpNextWidgetProvider"
+    android:exported="true">
+    <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+    </intent-filter>
+    <meta-data
+        android:name="android.appwidget.provider"
+        android:resource="@xml/widget_up_next_info" />
+</receiver>
+
+<service
+    android:name=".UpNextRemoteViewsService"
+    android:permission="android.permission.BIND_REMOTEVIEWS"
+    android:exported="false" />

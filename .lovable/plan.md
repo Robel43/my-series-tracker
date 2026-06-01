@@ -1,60 +1,74 @@
+## Personalization Pack
 
-# SeriesTracker — Implementation Plan
+Three independent features grouped under Settings → Personalization.
 
-## Overview
-A fully offline movie & TV series tracker built as a React web app, wrapped with Capacitor for native Android deployment. All data stored locally using IndexedDB (via Dexie.js). Material Design 3 styling with automatic dark mode.
+### 1. Theme picker — accent colors + OLED black
 
-## Data & Storage
-- **Dexie.js** (IndexedDB wrapper) for offline-first local storage
-- Tables: `entries` (movies & series), `platforms` (custom platform list)
-- Entry fields: title, type (movie/series), status, platform, rating (0-10), notes, dateAdded, and series-specific fields (totalSeasons, currentSeason, currentEpisode, nextReleaseDate)
+Extend `useTheme` to track three independent values in localStorage:
+- `mode`: `light | dark | system` (existing)
+- `accent`: one of 6 presets — Purple (current), Blue, Teal, Rose, Amber, Crimson
+- `oled`: boolean, only effective when dark mode is active
 
-## Screens
+How it works:
+- Each accent preset defines HSL values for `--primary`, `--primary-foreground`, `--ring`, and `--secondary/--accent` tint in both light + dark.
+- The hook writes these as inline CSS variables on `:root` so they override `index.css` defaults at runtime.
+- OLED mode adds a `.oled` class on `<html>` (active only alongside `.dark`) that overrides `--background` to pure black (`0 0% 0%`) and `--card` to near-black, for AMOLED battery savings.
 
-### 1. Dashboard (Home)
-- Stats cards: Total Movies, Total Series, Average Rating, Currently Watching count
-- Quick "Add" floating action button
-- Clean Material Design 3 layout with card-based stats
+Settings UI: a row of 6 colored swatches (tap to select, checkmark on active), plus a "Pure black (OLED)" toggle that appears only when dark mode is on or system-dark.
 
-### 2. Watch List
-- Scrollable list of all entries as cards showing title, type badge, status, platform, rating, and series progress
-- Search bar (filter by title)
-- Filter chips: All / Movies / Series, and by status
-- Sort options: Newest, Oldest, Highest Rated
-- Tap card to view/edit, long-press or swipe for quick status change
+### 2. Configurable dashboard sections
 
-### 3. Add / Edit Entry
-- Toggle between Movie and Series
-- Common fields: Title, Status dropdown, Platform dropdown (with "Add new" option), Rating slider, Notes
-- Series-only fields: Total Seasons, Current Season, Current Episode, Next Release Date (date picker)
-- Save/Delete actions
+Identified sections in `Dashboard.tsx`: **Surprise Me**, **Status Overview**, **Continue Watching**, **Behind On / Catch Up**, **Pinned Favorites**, **Upcoming Releases**, **Top Rated**, **By Platform**, **Recently Completed**.
 
-### 4. Settings (minimal)
-- Dark mode toggle (auto/light/dark)
-- Export/Import data (nice-to-have)
+Implementation:
+- New hook `useDashboardLayout()` stores an ordered array of `{ id, visible }` in localStorage under `st-dashboard-layout`, falling back to a default order.
+- Refactor `Dashboard.tsx` so each section is a self-contained component (`<SurpriseSection/>`, `<StatusSection/>`, etc.) in `src/components/dashboard/`. Dashboard then maps `layout.filter(s => s.visible)` and renders the matching component.
+- New page **Settings → Customize Dashboard**: a drag-to-reorder list (using `@dnd-kit/sortable`, already lightweight) with an eye-toggle per row to hide/show. Reset to default button at the bottom.
 
-## Notifications
-- **@capacitor/local-notifications** for release date reminders
-- Schedule notification when user sets a next release date on a series
-- Fires on the release date even when app is closed
+### 3. Android "Up Next" home screen widget
 
-## Capacitor Setup
-- Initialize Capacitor with Android platform
-- Plugins: `@capacitor/local-notifications`
-- User will export to GitHub, build locally with Android Studio
+Approach: a native Android App Widget that reads the user's "Up Next" data from SharedPreferences, written by the web app via a tiny Capacitor plugin.
 
-## UI/UX
-- Material Design 3 aesthetic using Tailwind CSS
-- Automatic dark mode via `prefers-color-scheme`
-- Bottom navigation bar (Dashboard, Watch List, Add)
-- Responsive mobile-first layout optimized for ~360-400px width
-- Smooth transitions between screens using React Router
+Pieces:
+- **Capacitor plugin (local, in `android/`)**: `UpNextWidget` with one method `updateData({ items: [{ title, subtitle, color }] })` that writes JSON to `SharedPreferences` and calls `AppWidgetManager.notifyAppWidgetViewDataChanged()`.
+- **Web side**: `src/services/widgetService.ts` computes Up Next (same logic as Dashboard's Continue Watching + Behind On, top 5), and calls the plugin whenever entries change (in `entriesService` save/delete hooks and on app launch). On web/PWA this is a no-op.
+- **Android widget** (`android/app/src/main/`):
+  - `UpNextWidgetProvider.kt` — handles `onUpdate`, builds a `RemoteViews` with a list adapter.
+  - `UpNextRemoteViewsService.kt` + factory — reads JSON from SharedPreferences, binds rows (title, subtitle, color accent bar).
+  - Layout XML for the widget container and row item, themed to match app's purple primary by default.
+  - `appwidget-provider` XML declaring 4×2 resizable widget with 30-min update period.
+  - Manifest entry registering the provider + service.
+- Tapping a widget row opens the app via a deep link (`app.lovable…://entry/{id}`), handled by the existing router with a new `useEffect` on `App.tsx` that listens for `App.appUrlOpen`.
 
-## Implementation Order
-1. Set up Dexie.js database and data models
-2. Build Dashboard with stats
-3. Build Watch List with search, filters, sorting
-4. Build Add/Edit entry form
-5. Implement local notifications via Capacitor plugin
-6. Configure Capacitor for Android
-7. Add nice-to-have features (quick status change, stats charts)
+Web/PWA users: widget code is Android-only; settings page shows it as "Android only — pull project to GitHub and run `npx cap sync` after install."
+
+### Technical Details
+
+Files added:
+- `src/lib/themePresets.ts` — accent color HSL maps
+- `src/components/dashboard/*.tsx` — one file per extracted section
+- `src/hooks/useDashboardLayout.ts`
+- `src/pages/CustomizeDashboardPage.tsx`
+- `src/services/widgetService.ts`
+- `android/app/src/main/java/.../UpNextWidgetProvider.kt`
+- `android/app/src/main/java/.../UpNextRemoteViewsService.kt`
+- `android/app/src/main/res/layout/widget_up_next.xml`
+- `android/app/src/main/res/layout/widget_up_next_item.xml`
+- `android/app/src/main/res/xml/widget_up_next_info.xml`
+- Manifest patch + a small Capacitor plugin wrapper
+
+Files edited:
+- `src/hooks/useTheme.ts` — extend with accent + OLED
+- `src/index.css` — add `.oled` overrides + base for runtime vars
+- `src/pages/SettingsPage.tsx` — Personalization section (swatches, OLED toggle, "Customize dashboard" link)
+- `src/pages/Dashboard.tsx` — render via layout array
+- `src/App.tsx` — new route `/settings/dashboard`, deep-link handler
+- `src/services/entriesService.ts` — call `widgetService.refresh()` after writes
+
+Dependencies: `@dnd-kit/core`, `@dnd-kit/sortable` (small, no native deps).
+
+### Out of scope
+
+- Custom user-defined accent colors (hex picker) — only presets in v1.
+- iOS widget — Android only per request.
+- Adding new dashboard sections (only reorder/hide existing ones).

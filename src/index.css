@@ -98,6 +98,23 @@
     --sidebar-border: 230 12% 18%;
     --sidebar-ring: 250 60% 62%;
   }
+
+  /* OLED pure-black mode — only active when both .dark and .oled are on.
+     Overrides backgrounds to true black for AMOLED battery savings while
+     keeping foreground tokens readable. */
+  .dark.oled {
+    --background: 0 0% 0%;
+    --card: 0 0% 4%;
+    --popover: 0 0% 4%;
+    --muted: 0 0% 8%;
+    --secondary: 0 0% 10%;
+    --accent: 0 0% 10%;
+    --border: 0 0% 14%;
+    --input: 0 0% 14%;
+    --sidebar-background: 0 0% 0%;
+    --sidebar-accent: 0 0% 8%;
+    --sidebar-border: 0 0% 14%;
+  }
 }
 
 @layer base {
