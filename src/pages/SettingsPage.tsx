@@ -281,8 +281,95 @@ export default function SettingsPage() {
               </SelectContent>
             </Select>
           </div>
+
+          <div className="h-px bg-border/60" />
+
+          {/* Accent color picker */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-3">
+              <Palette className="h-5 w-5 text-primary" />
+              <Label className="text-sm font-medium">Accent color</Label>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {presets.map((p) => {
+                const active = p.key === accent;
+                return (
+                  <button
+                    key={p.key}
+                    onClick={() => setAccent(p.key)}
+                    aria-label={p.label}
+                    title={p.label}
+                    className={cn(
+                      'relative h-9 w-9 rounded-full shadow-sm ring-offset-2 ring-offset-card transition-all active:scale-95',
+                      active ? 'ring-2 ring-foreground' : 'hover:scale-105',
+                    )}
+                    style={{ backgroundColor: p.swatch }}
+                  >
+                    {active && (
+                      <Check className="absolute inset-0 m-auto h-4 w-4 text-white drop-shadow" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* OLED toggle — effective only in dark mode */}
+          <div
+            className={cn(
+              'flex items-center justify-between rounded-lg border border-border/50 bg-secondary/40 p-3 transition-opacity',
+              !isDark && 'opacity-50',
+            )}
+          >
+            <div className="flex items-center gap-3">
+              <Moon className="h-5 w-5 text-primary" />
+              <div>
+                <Label className="text-sm font-medium">Pure black (OLED)</Label>
+                <p className="text-[11px] text-muted-foreground">
+                  Saves battery on AMOLED screens — dark mode only
+                </p>
+              </div>
+            </div>
+            <Switch checked={oled} onCheckedChange={setOled} disabled={!isDark} />
+          </div>
         </CardContent>
       </Card>
+      </div>
+
+      {/* ─── Personalization ─── */}
+      <div>
+        <h2 className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Personalization</h2>
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4 space-y-3">
+            <button
+              onClick={() => navigate('/settings/dashboard')}
+              className="w-full flex items-center gap-3 text-left active:scale-[0.99] transition-transform"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+                <LayoutGrid className="h-4 w-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">Customize dashboard</p>
+                <p className="text-[11px] text-muted-foreground">Reorder or hide sections</p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            </button>
+
+            <div className="h-px bg-border/60" />
+
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
+                <Smartphone className="h-4 w-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">"Up Next" home-screen widget</p>
+                <p className="text-[11px] text-muted-foreground leading-relaxed mt-0.5">
+                  Android only. After pulling the project, copy <code className="px-1 rounded bg-secondary/70 text-[10px]">android-widget/</code> into your <code className="px-1 rounded bg-secondary/70 text-[10px]">android/</code> folder and run <code className="px-1 rounded bg-secondary/70 text-[10px]">npx cap sync</code>. The widget updates automatically as you watch.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Notifications */}
