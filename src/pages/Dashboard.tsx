@@ -63,6 +63,7 @@ export default function Dashboard() {
   const [statusView, setStatusView] = useState<StatusFilterType>('all');
   const data = useDashboardData(statusView);
   const userName = getUserName();
+  const { layout } = useDashboardLayout();
 
   // "Surprise Me" — picks a random title from a weighted pool:
   //  • Plan to Watch entries
