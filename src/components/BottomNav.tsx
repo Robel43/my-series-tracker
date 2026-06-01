@@ -27,7 +27,7 @@ export default function BottomNav() {
               <button
                 key={tab.path}
                 onClick={() => navigate(tab.path)}
-                className="flex h-12 w-12 -mt-4 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95"
+                className="flex h-12 w-12 items-center justify-center bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95 rounded-2xl mt-0 mb-[5px]"
               >
                 <tab.icon className="h-6 w-6" />
               </button>
