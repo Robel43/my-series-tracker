@@ -1,5 +1,6 @@
 import { db, type Entry, type EntryStatus, type EntryType } from '@/db/database';
 import { isFuture } from 'date-fns';
+import { refreshWidget } from './widgetService';
 
 // Soft-delete retention window. Items in the Trash older than this are
 // permanently purged on app start.
@@ -9,12 +10,14 @@ export const TRASH_RETENTION_DAYS = 30;
 
 export async function createEntry(data: Omit<Entry, 'id' | 'dateAdded' | 'updatedAt'>): Promise<number> {
   const now = new Date();
-  return db.entries.add({
+  const id = await db.entries.add({
     ...data,
     dateAdded: now,
     updatedAt: now,
     completedAt: data.status === 'completed' ? now : undefined,
   } as Entry);
+  refreshWidget();
+  return id;
 }
 
 export async function updateEntry(id: number, data: Partial<Omit<Entry, 'id'>>): Promise<void> {
@@ -34,20 +37,24 @@ export async function updateEntry(id: number, data: Partial<Omit<Entry, 'id'>>):
   }
 
   await db.entries.update(id, updates);
+  refreshWidget();
 }
 
 export async function deleteEntry(id: number): Promise<void> {
   // Soft-delete: move to Trash. Use permanentlyDeleteEntry for a hard
   // delete (used by Trash and the auto-purge).
   await db.entries.update(id, { deletedAt: new Date() });
+  refreshWidget();
 }
 
 export async function permanentlyDeleteEntry(id: number): Promise<void> {
   await db.entries.delete(id);
+  refreshWidget();
 }
 
 export async function restoreEntry(id: number): Promise<void> {
   await db.entries.update(id, { deletedAt: undefined, updatedAt: new Date() });
+  refreshWidget();
 }
 
 export async function listTrash(): Promise<Entry[]> {
