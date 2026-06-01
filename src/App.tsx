@@ -9,11 +9,13 @@ import SettingsPage from "./pages/SettingsPage";
 import NotFound from "./pages/NotFound";
 import TrashPage from "./pages/TrashPage";
 import CompletedPage from "./pages/CompletedPage";
+import CustomizeDashboardPage from "./pages/CustomizeDashboardPage";
 import { useTheme } from "@/hooks/useTheme";
 import { useEffect, useState } from "react";
 import { initNotifications } from "@/services/notificationsService";
 import Onboarding, { hasSeenOnboarding } from "@/components/Onboarding";
 import { purgeExpiredTrash } from "@/services/entriesService";
+import { refreshWidget } from "@/services/widgetService";
 
 const App = () => {
   useTheme();
@@ -23,6 +25,8 @@ const App = () => {
     initNotifications();
     // Auto-purge entries that have been in the Trash for >30 days.
     purgeExpiredTrash().catch(() => {});
+    // Push initial "Up Next" data to the Android home-screen widget on launch.
+    refreshWidget();
   }, []);
 
   return (
@@ -39,6 +43,7 @@ const App = () => {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/trash" element={<TrashPage />} />
             <Route path="/completed" element={<CompletedPage />} />
+            <Route path="/settings/dashboard" element={<CustomizeDashboardPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />
