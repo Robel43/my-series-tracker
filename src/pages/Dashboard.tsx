@@ -268,6 +268,10 @@ export default function Dashboard() {
       </div>
     ) : null,
 
+    activity: data.entries.length > 0 ? (
+      <ActivitySection entries={data.entries} />
+    ) : null,
+
     continueWatching: data.entries.length > 0 ? (
       <div>
         <div className="flex items-center justify-between mb-3">
