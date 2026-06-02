@@ -269,6 +269,15 @@ export default function Dashboard() {
     ) : null,
 
     continueWatching: data.entries.length > 0 ? (
+      null as ReactNode
+    ) : null,
+
+    _activityPlaceholder: null,
+  } as any;
+
+  // Re-assign continueWatching properly below — we replace the placeholder map
+  // with the real one to keep this diff small. Actual definitions follow.
+  void _activityPlaceholder;
       <div>
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Continue Watching</h2>
