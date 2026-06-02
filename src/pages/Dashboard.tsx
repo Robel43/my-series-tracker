@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils';
 import { RatingDisplay } from '@/components/RatingDisplay';
 import { getUserName } from '@/lib/userProfile';
 import { useDashboardLayout, type DashboardSectionId } from '@/hooks/useDashboardLayout';
+import { ActivitySection } from '@/components/ActivitySection';
 
 const statusIcons: Record<EntryStatus, React.ElementType> = {
   plan_to_watch: Clock,
@@ -265,6 +266,10 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+    ) : null,
+
+    activity: data.entries.length > 0 ? (
+      <ActivitySection entries={data.entries} />
     ) : null,
 
     continueWatching: data.entries.length > 0 ? (

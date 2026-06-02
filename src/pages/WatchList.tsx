@@ -6,6 +6,7 @@ import { cancelEntryReminders } from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
@@ -263,6 +264,25 @@ export default function WatchList() {
                         {entry.totalSeasons && ` / ${entry.totalSeasons} seasons`}
                       </p>
                     )}
+                    {entry.type === 'series' && entry.totalSeasons && entry.episodesPerSeason && (() => {
+                      const cs = entry.currentSeason || 1;
+                      const ce = entry.currentEpisode || 0;
+                      const eps = entry.episodesPerSeason;
+                      const total = entry.totalSeasons * eps;
+                      const watched = Math.min(total, (cs - 1) * eps + ce);
+                      const pct = total > 0 ? (watched / total) * 100 : 0;
+                      return (
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <Progress
+                            value={pct}
+                            className="h-1 flex-1 bg-secondary/50 [&>div]:bg-primary"
+                          />
+                          <span className="text-[9px] text-muted-foreground tabular-nums shrink-0">
+                            {watched}/{total}
+                          </span>
+                        </div>
+                      );
+                    })()}
                     {entry.nextReleaseDate && (
                       <div className="flex items-center gap-1 mt-1 text-[10px] text-primary">
                         <Calendar className="h-3 w-3" />
