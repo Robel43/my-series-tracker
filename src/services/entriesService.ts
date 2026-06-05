@@ -1,6 +1,7 @@
 import { db, type Entry, type EntryStatus, type EntryType } from '@/db/database';
 import { isFuture } from 'date-fns';
 import { refreshWidget } from './widgetService';
+import { markUserActivity } from './notificationsService';
 
 // Soft-delete retention window. Items in the Trash older than this are
 // permanently purged on app start.
@@ -17,6 +18,7 @@ export async function createEntry(data: Omit<Entry, 'id' | 'dateAdded' | 'update
     completedAt: data.status === 'completed' ? now : undefined,
   } as Entry);
   refreshWidget();
+  markUserActivity();
   return id;
 }
 
@@ -38,6 +40,7 @@ export async function updateEntry(id: number, data: Partial<Omit<Entry, 'id'>>):
 
   await db.entries.update(id, updates);
   refreshWidget();
+  markUserActivity();
 }
 
 export async function deleteEntry(id: number): Promise<void> {
