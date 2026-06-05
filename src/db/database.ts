@@ -21,6 +21,9 @@ export interface Entry {
   episodesPerSeason?: number;
   nextReleaseDate?: Date;
   notificationId?: number;
+  // Per-entry custom weekly reminder ("remind me about this every Friday").
+  reminderWeekday?: number; // 0=Sun..6=Sat
+  reminderHour?: number;    // 0..23
   // Lightweight free-form tags (e.g. Anime, Drama, Comedy).
   tags?: string[];
   // ── Personal library extras ───────────────────────────
