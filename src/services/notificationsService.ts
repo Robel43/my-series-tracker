@@ -10,6 +10,13 @@ const KEY_INACTIVE_DAYS = 'st-notif-inactive-days'; // '' = off, otherwise numbe
 const KEY_WEEKLY_DIGEST = 'st-notif-weekly-digest';
 const KEY_WEEKLY_DIGEST_DAY = 'st-notif-weekly-digest-day'; // 0=Sun..6=Sat
 const KEY_WEEKLY_DIGEST_HOUR = 'st-notif-weekly-digest-hour'; // 0-23
+const KEY_APP_INACTIVE_DAYS = 'st-notif-app-inactive-days'; // 0 = off
+const KEY_SOUND = 'st-notif-sound'; // 'true' | 'false', defaults true
+const KEY_LAST_ACTIVITY = 'st-last-activity';
+
+const SOUND_CHANNEL_ID = 'st-reminders-sound';
+const SILENT_CHANNEL_ID = 'st-reminders-silent';
+let channelsInitialized = false;
 
 /** Check if user has enabled notifications in settings (defaults to true). */
 export function areNotificationsEnabled(): boolean {
@@ -30,6 +37,8 @@ export interface ReminderPrefs {
   weeklyDigest: boolean;
   weeklyDigestDay: number; // 0=Sun..6=Sat
   weeklyDigestHour: number; // 0..23
+  appInactiveDays: number; // 0 = disabled — "you haven't logged in N days"
+  sound: boolean; // play notification sound (default true)
 }
 
 export function getReminderPrefs(): ReminderPrefs {
@@ -40,6 +49,8 @@ export function getReminderPrefs(): ReminderPrefs {
     weeklyDigest: localStorage.getItem(KEY_WEEKLY_DIGEST) === 'true',
     weeklyDigestDay: Number(localStorage.getItem(KEY_WEEKLY_DIGEST_DAY) ?? 0),
     weeklyDigestHour: Number(localStorage.getItem(KEY_WEEKLY_DIGEST_HOUR) ?? 9),
+    appInactiveDays: Number(localStorage.getItem(KEY_APP_INACTIVE_DAYS) || 0) || 0,
+    sound: localStorage.getItem(KEY_SOUND) !== 'false',
   };
 }
 
@@ -50,11 +61,58 @@ export function setReminderPrefs(prefs: Partial<ReminderPrefs>): void {
   if (prefs.weeklyDigest !== undefined) localStorage.setItem(KEY_WEEKLY_DIGEST, String(prefs.weeklyDigest));
   if (prefs.weeklyDigestDay !== undefined) localStorage.setItem(KEY_WEEKLY_DIGEST_DAY, String(prefs.weeklyDigestDay));
   if (prefs.weeklyDigestHour !== undefined) localStorage.setItem(KEY_WEEKLY_DIGEST_HOUR, String(prefs.weeklyDigestHour));
+  if (prefs.appInactiveDays !== undefined) localStorage.setItem(KEY_APP_INACTIVE_DAYS, String(prefs.appInactiveDays));
+  if (prefs.sound !== undefined) localStorage.setItem(KEY_SOUND, String(prefs.sound));
+}
+
+/** Bump the global "last activity" timestamp. Called on entry create/update. */
+export function markUserActivity(): void {
+  try { localStorage.setItem(KEY_LAST_ACTIVITY, String(Date.now())); } catch { /* ignore */ }
+  // Rebuild the inactivity nudge so it slides forward.
+  scheduleAppInactivityNudge().catch(() => {});
+}
+
+function getLastActivity(): number {
+  const v = Number(localStorage.getItem(KEY_LAST_ACTIVITY) || 0);
+  return v > 0 ? v : Date.now();
+}
+
+/** Ensure Android notification channels exist (one with sound, one silent). */
+async function ensureChannels(): Promise<void> {
+  if (channelsInitialized) return;
+  channelsInitialized = true;
+  try {
+    await LocalNotifications.createChannel({
+      id: SOUND_CHANNEL_ID,
+      name: 'Reminders',
+      description: 'Show reminders with sound',
+      importance: 4, // HIGH — plays sound & shows heads-up
+      sound: 'default',
+      vibration: true,
+    } as any);
+    await LocalNotifications.createChannel({
+      id: SILENT_CHANNEL_ID,
+      name: 'Reminders (silent)',
+      description: 'Show reminders without sound',
+      importance: 3, // DEFAULT
+      vibration: false,
+    } as any);
+  } catch { /* not Android or plugin not available */ }
+}
+
+/** Common notification attributes for sound/channel routing. */
+function soundAttrs(): { sound?: string; channelId?: string } {
+  const { sound } = getReminderPrefs();
+  return {
+    sound: sound ? 'default' : undefined,
+    channelId: sound ? SOUND_CHANNEL_ID : SILENT_CHANNEL_ID,
+  };
 }
 
 export async function requestPermission(): Promise<boolean> {
   try {
     const result = await LocalNotifications.requestPermissions();
+    await ensureChannels();
     return result.display === 'granted';
   } catch {
     // Web fallback — notifications not available
@@ -74,9 +132,12 @@ const NID_DAY_BEFORE = 100_000;
 const NID_RELEASE_DAY = 200_000;
 const NID_INACTIVE = 300_000;
 const NID_WEEKLY_DIGEST = 400_001;
+const NID_ENTRY_WEEKLY = 500_000; // per-entry custom weekly cadence
+const NID_APP_INACTIVE = 600_001;
 const idDayBefore = (entryId: number) => NID_DAY_BEFORE + entryId;
 const idReleaseDay = (entryId: number) => NID_RELEASE_DAY + entryId;
 const idInactive = (entryId: number) => NID_INACTIVE + entryId;
+const idEntryWeekly = (entryId: number) => NID_ENTRY_WEEKLY + entryId;
 
 export async function scheduleReleaseReminder(entry: Entry): Promise<number | null> {
   if (!areNotificationsEnabled()) return null;
@@ -133,6 +194,7 @@ export async function scheduleReleaseReminder(entry: Entry): Promise<number | nu
         id: n.id,
         schedule: { at: n.at },
         extra: { entryId: entry.id },
+        ...soundAttrs(),
       })),
     });
 
@@ -163,6 +225,7 @@ export async function cancelEntryReminders(entryId: number): Promise<void> {
         { id: idDayBefore(entryId) },
         { id: idReleaseDay(entryId) },
         { id: idInactive(entryId) },
+        { id: idEntryWeekly(entryId) },
       ],
     });
   } catch {
@@ -182,12 +245,19 @@ export async function rescheduleAllReminders(): Promise<{ scheduled: number; ski
       if (result) scheduled++;
       else skipped++;
     }
+    // Per-entry custom weekly cadence
+    if (entry.id && entry.reminderWeekday != null && !entry.deletedAt) {
+      const ok = await scheduleEntryWeeklyReminder(entry);
+      if (ok) scheduled++;
+    }
   }
 
   // Also refresh inactive reminders.
   await scheduleInactiveReminders();
   // And the weekly catch-up digest.
   await scheduleWeeklyDigest();
+  // And the global app-inactivity nudge.
+  await scheduleAppInactivityNudge();
 
   return { scheduled, skipped };
 }
@@ -226,6 +296,7 @@ export async function scheduleInactiveReminders(): Promise<number> {
         id: idInactive(e.id!),
         schedule: { at },
         extra: { entryId: e.id, kind: 'inactive' },
+        ...soundAttrs(),
       })),
     });
     return stale.length;
@@ -237,10 +308,14 @@ export async function scheduleInactiveReminders(): Promise<number> {
 export async function initNotifications(): Promise<void> {
   if (!areNotificationsEnabled()) return;
   await requestPermission();
+  // Opening the app counts as activity.
+  markUserActivity();
   // Best-effort: queue inactivity nudges on app launch.
   scheduleInactiveReminders().catch(() => {});
   // Best-effort: ensure the weekly digest is scheduled.
   scheduleWeeklyDigest().catch(() => {});
+  // Best-effort: ensure the app-inactivity nudge is scheduled.
+  scheduleAppInactivityNudge().catch(() => {});
 }
 
 /**
@@ -323,6 +398,84 @@ export async function scheduleWeeklyDigest(): Promise<boolean> {
         body,
         schedule: { at, repeats: true, every: 'week' },
         extra: { kind: 'weekly_digest' },
+        ...soundAttrs(),
+      }],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Per-entry weekly reminder ("remind me about this every Friday at 19:00").
+ * Always cancels the prior one before scheduling. Returns true if scheduled.
+ */
+export async function scheduleEntryWeeklyReminder(entry: Entry): Promise<boolean> {
+  if (!entry.id) return false;
+  try {
+    await LocalNotifications.cancel({ notifications: [{ id: idEntryWeekly(entry.id) }] });
+  } catch { /* ignore */ }
+
+  if (!areNotificationsEnabled()) return false;
+  if (entry.reminderWeekday == null) return false;
+
+  const granted = await requestPermission();
+  if (!granted) return false;
+
+  const hour = entry.reminderHour ?? 19;
+  const at = nextWeekdayAt(entry.reminderWeekday, hour);
+  const who = getUserName();
+  try {
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: idEntryWeekly(entry.id),
+        title: who ? `📺 Reminder, ${who}` : '📺 Reminder',
+        body: `Time for ${entry.title}?`,
+        schedule: { at, repeats: true, every: 'week' },
+        extra: { entryId: entry.id, kind: 'entry_weekly' },
+        ...soundAttrs(),
+      }],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Global "you haven't logged anything in N days" nudge. Schedules a single
+ * notification at `lastActivity + N days at 10:00`. Called on app start and
+ * whenever the user logs activity (which slides it forward).
+ */
+export async function scheduleAppInactivityNudge(): Promise<boolean> {
+  try {
+    await LocalNotifications.cancel({ notifications: [{ id: NID_APP_INACTIVE }] });
+  } catch { /* ignore */ }
+
+  if (!areNotificationsEnabled()) return false;
+  const { appInactiveDays } = getReminderPrefs();
+  if (!appInactiveDays || appInactiveDays <= 0) return false;
+
+  const granted = await requestPermission();
+  if (!granted) return false;
+
+  const at = new Date(getLastActivity() + appInactiveDays * 86_400_000);
+  at.setHours(10, 0, 0, 0);
+  if (at.getTime() <= Date.now()) {
+    at.setTime(Date.now() + 60_000); // already overdue → fire shortly
+  }
+
+  const who = getUserName();
+  try {
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: NID_APP_INACTIVE,
+        title: who ? `👋 Missed you, ${who}` : '👋 Long time no log',
+        body: `You haven't logged anything in ${appInactiveDays}+ days. What have you been watching?`,
+        schedule: { at },
+        extra: { kind: 'app_inactive' },
+        ...soundAttrs(),
       }],
     });
     return true;

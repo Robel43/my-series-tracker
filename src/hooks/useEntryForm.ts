@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type EntryType, type EntryStatus } from '@/db/database';
 import { createEntry, updateEntry, deleteEntry } from '@/services/entriesService';
-import { scheduleReleaseReminder, cancelReminder, cancelEntryReminders } from '@/services/notificationsService';
+import { scheduleReleaseReminder, cancelEntryReminders, scheduleEntryWeeklyReminder } from '@/services/notificationsService';
 import { z } from 'zod';
 import { toast } from 'sonner';
 
@@ -22,6 +22,8 @@ export const entryFormSchema = z.object({
   currentEpisode: z.coerce.number().int().min(0, 'Cannot be negative').max(9999).nullable().optional(),
   episodesPerSeason: z.coerce.number().int().min(0, 'Cannot be negative').max(9999).nullable().optional(),
   nextReleaseDate: z.date().nullable().optional(),
+  reminderWeekday: z.coerce.number().int().min(0).max(6).nullable().optional(),
+  reminderHour: z.coerce.number().int().min(0).max(23).nullable().optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   coverArt: z.string().optional(),
   colorTag: z.string().optional(),
@@ -47,6 +49,8 @@ const defaultValues: EntryFormData = {
   currentEpisode: null,
   episodesPerSeason: null,
   nextReleaseDate: null,
+  reminderWeekday: null,
+  reminderHour: null,
   tags: [],
   coverArt: undefined,
   colorTag: 'none',
@@ -84,6 +88,8 @@ export function useEntryForm(editId?: string) {
         currentEpisode: existingEntry.currentEpisode ?? null,
         episodesPerSeason: existingEntry.episodesPerSeason ?? null,
         nextReleaseDate: existingEntry.nextReleaseDate ? new Date(existingEntry.nextReleaseDate) : null,
+        reminderWeekday: existingEntry.reminderWeekday ?? null,
+        reminderHour: existingEntry.reminderHour ?? null,
         tags: existingEntry.tags ?? [],
         coverArt: existingEntry.coverArt,
         colorTag: existingEntry.colorTag || 'none',
@@ -110,6 +116,8 @@ export function useEntryForm(editId?: string) {
         currentEpisode: data.currentEpisode ?? undefined,
         episodesPerSeason: data.episodesPerSeason ?? undefined,
         nextReleaseDate: data.nextReleaseDate ?? undefined,
+        reminderWeekday: data.reminderWeekday ?? undefined,
+        reminderHour: data.reminderHour ?? undefined,
       }),
     };
 
@@ -122,6 +130,7 @@ export function useEntryForm(editId?: string) {
         } else if (existingEntry?.id) {
           await cancelEntryReminders(existingEntry.id);
         }
+        if (updated) await scheduleEntryWeeklyReminder(updated);
         toast.success('Entry updated');
       } else {
         const newId = await createEntry(entryData as any);
@@ -129,6 +138,7 @@ export function useEntryForm(editId?: string) {
         if (created?.nextReleaseDate) {
           await scheduleReleaseReminder(created);
         }
+        if (created) await scheduleEntryWeeklyReminder(created);
         toast.success('Entry added');
       }
       return true;

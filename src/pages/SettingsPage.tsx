@@ -11,7 +11,8 @@ import {
 } from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
-  getReminderPrefs, setReminderPrefs, scheduleWeeklyDigest, type ReminderPrefs,
+  getReminderPrefs, setReminderPrefs, scheduleWeeklyDigest,
+  scheduleAppInactivityNudge, type ReminderPrefs,
 } from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -209,6 +210,9 @@ export default function SettingsPage() {
       patch.weeklyDigestHour !== undefined
     ) {
       scheduleWeeklyDigest().catch(() => {});
+    }
+    if (patch.appInactiveDays !== undefined) {
+      scheduleAppInactivityNudge().catch(() => {});
     }
   };
 
@@ -426,6 +430,43 @@ export default function SettingsPage() {
                     <SelectItem value="30">After 30 days</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1">
+                  <Label className="text-sm font-medium">Nudge when I'm away</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    "You haven't logged anything in N days"
+                  </p>
+                </div>
+                <Select
+                  value={String(reminderPrefs.appInactiveDays)}
+                  onValueChange={(v) => updatePrefs({ appInactiveDays: Number(v) })}
+                >
+                  <SelectTrigger className="w-32 h-8 text-xs bg-background border-0">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Off</SelectItem>
+                    <SelectItem value="3">After 3 days</SelectItem>
+                    <SelectItem value="7">After 7 days</SelectItem>
+                    <SelectItem value="14">After 14 days</SelectItem>
+                    <SelectItem value="30">After 30 days</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex-1">
+                  <Label className="text-sm font-medium">Notification sound</Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    Play the system default sound on alerts
+                  </p>
+                </div>
+                <Switch
+                  checked={reminderPrefs.sound}
+                  onCheckedChange={(v) => updatePrefs({ sound: v })}
+                />
               </div>
 
               <div className="h-px bg-border/60 -mx-3" />

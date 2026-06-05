@@ -285,6 +285,59 @@ export default function AddEditEntry() {
                     )}
                   />
                 </div>
+                {/* Per-series custom weekly reminder */}
+                <div className="space-y-1">
+                  <Label className="text-xs">Weekly reminder (optional)</Label>
+                  <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+                    <Controller
+                      control={form.control}
+                      name="reminderWeekday"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value == null ? 'off' : String(field.value)}
+                          onValueChange={(v) => field.onChange(v === 'off' ? null : Number(v))}
+                        >
+                          <SelectTrigger className="h-9 text-xs bg-secondary/50 border-0">
+                            <SelectValue placeholder="Off" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="off">Off</SelectItem>
+                            <SelectItem value="0">Every Sunday</SelectItem>
+                            <SelectItem value="1">Every Monday</SelectItem>
+                            <SelectItem value="2">Every Tuesday</SelectItem>
+                            <SelectItem value="3">Every Wednesday</SelectItem>
+                            <SelectItem value="4">Every Thursday</SelectItem>
+                            <SelectItem value="5">Every Friday</SelectItem>
+                            <SelectItem value="6">Every Saturday</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    <Controller
+                      control={form.control}
+                      name="reminderHour"
+                      render={({ field }) => (
+                        <Select
+                          value={String(field.value ?? 19)}
+                          onValueChange={(v) => field.onChange(Number(v))}
+                          disabled={watch('reminderWeekday') == null}
+                        >
+                          <SelectTrigger className="h-9 w-[88px] text-xs bg-secondary/50 border-0">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {Array.from({ length: 24 }, (_, h) => (
+                              <SelectItem key={h} value={String(h)}>
+                                {h.toString().padStart(2, '0')}:00
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">e.g. "Remind me about this every Friday at 19:00"</p>
+                </div>
               </CardContent>
             </Card>
           )}
