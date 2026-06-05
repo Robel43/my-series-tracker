@@ -11,7 +11,8 @@ import {
 } from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
-  getReminderPrefs, setReminderPrefs, scheduleWeeklyDigest, type ReminderPrefs,
+  getReminderPrefs, setReminderPrefs, scheduleWeeklyDigest,
+  scheduleAppInactivityNudge, type ReminderPrefs,
 } from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -209,6 +210,9 @@ export default function SettingsPage() {
       patch.weeklyDigestHour !== undefined
     ) {
       scheduleWeeklyDigest().catch(() => {});
+    }
+    if (patch.appInactiveDays !== undefined) {
+      scheduleAppInactivityNudge().catch(() => {});
     }
   };
 
