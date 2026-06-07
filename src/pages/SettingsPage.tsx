@@ -362,6 +362,22 @@ export default function SettingsPage() {
 
             <div className="h-px bg-border/60" />
 
+            <button
+              onClick={() => navigate('/settings/collections')}
+              className="w-full flex items-center gap-3 text-left active:scale-[0.99] transition-transform"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-500 shrink-0">
+                <FolderHeart className="h-4 w-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">Collections</p>
+                <p className="text-[11px] text-muted-foreground">Group titles into custom playlists</p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            </button>
+
+            <div className="h-px bg-border/60" />
+
             <div className="flex items-start gap-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
                 <Smartphone className="h-4 w-4" />
