@@ -1,9 +1,9 @@
-import Fuse from 'fuse.js';
+import Fuse, { type IFuseOptions } from 'fuse.js';
 import type { Entry } from '@/db/database';
 
 // Shared Fuse configuration for the Watch List search box. Tuned to feel
 // forgiving of typos while still ranking exact title matches first.
-const FUSE_OPTIONS: Fuse.IFuseOptions<Entry> = {
+const FUSE_OPTIONS: IFuseOptions<Entry> = {
   includeScore: true,
   threshold: 0.4,
   ignoreLocation: true,
