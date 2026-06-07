@@ -10,16 +10,19 @@ import NotFound from "./pages/NotFound";
 import TrashPage from "./pages/TrashPage";
 import CompletedPage from "./pages/CompletedPage";
 import CustomizeDashboardPage from "./pages/CustomizeDashboardPage";
+import CollectionsPage from "./pages/CollectionsPage";
 import { useTheme } from "@/hooks/useTheme";
 import { useEffect, useState } from "react";
 import { initNotifications } from "@/services/notificationsService";
 import Onboarding, { hasSeenOnboarding } from "@/components/Onboarding";
+import FeatureTour, { hasSeenTour } from "@/components/FeatureTour";
 import { purgeExpiredTrash } from "@/services/entriesService";
 import { refreshWidget } from "@/services/widgetService";
 
 const App = () => {
   useTheme();
   const [showOnboarding, setShowOnboarding] = useState(() => !hasSeenOnboarding());
+  const [showTour, setShowTour] = useState(() => hasSeenOnboarding() && !hasSeenTour());
 
   useEffect(() => {
     initNotifications();
@@ -32,7 +35,13 @@ const App = () => {
   return (
     <TooltipProvider>
       <Sonner />
-      {showOnboarding && <Onboarding onDone={() => setShowOnboarding(false)} />}
+      {showOnboarding && (
+        <Onboarding onDone={() => {
+          setShowOnboarding(false);
+          if (!hasSeenTour()) setShowTour(true);
+        }} />
+      )}
+      {!showOnboarding && showTour && <FeatureTour onDone={() => setShowTour(false)} />}
       <BrowserRouter>
         <div className="mx-auto max-w-md min-h-screen safe-top safe-x">
           <Routes>
@@ -44,6 +53,7 @@ const App = () => {
             <Route path="/trash" element={<TrashPage />} />
             <Route path="/completed" element={<CompletedPage />} />
             <Route path="/settings/dashboard" element={<CustomizeDashboardPage />} />
+            <Route path="/settings/collections" element={<CollectionsPage />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BottomNav />

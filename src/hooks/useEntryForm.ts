@@ -28,6 +28,7 @@ export const entryFormSchema = z.object({
   coverArt: z.string().optional(),
   colorTag: z.string().optional(),
   pinned: z.boolean().default(false),
+  collectionIds: z.array(z.number().int().nonnegative()).default([]),
 }).refine(data => {
   if (data.type === 'series' && data.totalSeasons != null && data.currentSeason != null && data.totalSeasons > 0) {
     return data.currentSeason <= data.totalSeasons;
@@ -55,6 +56,7 @@ const defaultValues: EntryFormData = {
   coverArt: undefined,
   colorTag: 'none',
   pinned: false,
+  collectionIds: [],
 };
 
 export function useEntryForm(editId?: string) {
@@ -94,6 +96,7 @@ export function useEntryForm(editId?: string) {
         coverArt: existingEntry.coverArt,
         colorTag: existingEntry.colorTag || 'none',
         pinned: !!existingEntry.pinned,
+        collectionIds: existingEntry.collectionIds ?? [],
       });
     }
   }, [existingEntry, reset]);
@@ -110,6 +113,7 @@ export function useEntryForm(editId?: string) {
       coverArt: data.coverArt || undefined,
       colorTag: data.colorTag && data.colorTag !== 'none' ? data.colorTag : undefined,
       pinned: !!data.pinned,
+      collectionIds: data.collectionIds ?? [],
       ...(data.type === 'series' && {
         totalSeasons: data.totalSeasons ?? undefined,
         currentSeason: data.currentSeason ?? undefined,

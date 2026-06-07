@@ -29,6 +29,7 @@ import {
   Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
   AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson, UserRound, ChevronRight,
   Palette, LayoutGrid, Smartphone, Check,
+  FolderHeart,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -355,6 +356,22 @@ export default function SettingsPage() {
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium">Customize dashboard</p>
                 <p className="text-[11px] text-muted-foreground">Reorder or hide sections</p>
+              </div>
+              <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+            </button>
+
+            <div className="h-px bg-border/60" />
+
+            <button
+              onClick={() => navigate('/settings/collections')}
+              className="w-full flex items-center gap-3 text-left active:scale-[0.99] transition-transform"
+            >
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-500/10 text-violet-500 shrink-0">
+                <FolderHeart className="h-4 w-4" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium">Collections</p>
+                <p className="text-[11px] text-muted-foreground">Group titles into custom playlists</p>
               </div>
               <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
             </button>

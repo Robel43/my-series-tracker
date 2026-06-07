@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
-  Pause, Trash2, Pencil, Tag, Pin,
+  Pause, Trash2, Pencil, Tag, Pin, FolderHeart,
 } from 'lucide-react';
 import { getEntryColorHsl } from '@/db/database';
 import { friendlyDate } from '@/lib/friendlyDate';
@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { RatingDisplay } from '@/components/RatingDisplay';
 import { useState } from 'react';
+import { SwipeableRow } from '@/components/SwipeableRow';
 
 const statusColors: Record<EntryStatus, string> = {
   plan_to_watch: 'bg-info/15 text-info border-info/20',
@@ -52,10 +53,12 @@ export default function WatchList() {
     sort, setSort,
     quickFilter, setQuickFilter,
     tagFilter, setTagFilter,
+    collectionFilter, setCollectionFilter,
     allTags,
     entries,
     filtered,
     platforms,
+    collections,
   } = useWatchListFilters();
 
   const handleQuickComplete = async (id: number) => {
@@ -210,6 +213,38 @@ export default function WatchList() {
         </div>
       )}
 
+      {/* Collection filter chips (only when collections exist) */}
+      {collections.length > 0 && (
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
+          <button
+            onClick={() => setCollectionFilter('all')}
+            className={cn(
+              'rounded-full px-3 py-1 text-[11px] font-medium transition-colors whitespace-nowrap inline-flex items-center gap-1',
+              collectionFilter === 'all'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-card text-muted-foreground border border-border/60'
+            )}
+          >
+            <FolderHeart className="h-3 w-3" /> All collections
+          </button>
+          {collections.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setCollectionFilter(String(c.id))}
+              className={cn(
+                'rounded-full px-3 py-1 text-[11px] font-medium transition-colors whitespace-nowrap inline-flex items-center gap-1',
+                collectionFilter === String(c.id)
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-card text-muted-foreground border border-border/60'
+              )}
+            >
+              {c.icon && <span>{c.icon}</span>}
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Results count */}
       {entries.length > 0 && (
         <p className="text-[10px] text-muted-foreground mb-2">{filtered.length} of {entries.length} entries</p>
@@ -217,17 +252,18 @@ export default function WatchList() {
 
       {/* List */}
       <div className="space-y-2">
-        {filtered.map((entry) => (
-          <Card
-            key={entry.id}
-            className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden border-l-4"
-            onClick={() => navigate(`/edit/${entry.id}`)}
-            style={{
-              borderLeftColor: getEntryColorHsl(entry.colorTag)
-                ? `hsl(${getEntryColorHsl(entry.colorTag)})`
-                : 'transparent',
-            }}
-          >
+        {filtered.map((entry) => {
+          const canSwipeBump = entry.status === 'watching' && entry.type === 'series';
+          const card = (
+            <Card
+              className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden border-l-4"
+              onClick={() => navigate(`/edit/${entry.id}`)}
+              style={{
+                borderLeftColor: getEntryColorHsl(entry.colorTag)
+                  ? `hsl(${getEntryColorHsl(entry.colorTag)})`
+                  : 'transparent',
+              }}
+            >
             <CardContent className="p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -368,8 +404,23 @@ export default function WatchList() {
                 </div>
               </div>
             </CardContent>
-          </Card>
-        ))}
+            </Card>
+          );
+          return (
+            <SwipeableRow
+              key={entry.id}
+              disabled={!canSwipeBump}
+              onSwipeRight={canSwipeBump ? () => handleIncrementEp(entry.id!) : undefined}
+              rightAction={canSwipeBump ? (
+                <div className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold shadow-md">
+                  <SkipForward className="h-3.5 w-3.5" /> +1 ep
+                </div>
+              ) : undefined}
+            >
+              {card}
+            </SwipeableRow>
+          );
+        })}
       </div>
 
       {filtered.length === 0 && entries.length > 0 && (
