@@ -33,6 +33,8 @@ export interface Entry {
   colorTag?: string;
   // Pinned to favourites row on Dashboard.
   pinned?: boolean;
+  // Custom collections this entry belongs to (IDs from `collections` table).
+  collectionIds?: number[];
   // Soft-delete timestamp. When set the entry lives in the Trash and is
   // hidden from all normal queries. Purged after 30 days.
   deletedAt?: Date;
@@ -43,9 +45,18 @@ export interface Platform {
   name: string;
 }
 
+export interface Collection {
+  id?: number;
+  name: string;
+  color?: string;   // semantic color key (see ENTRY_COLORS)
+  icon?: string;    // optional emoji
+  createdAt: Date;
+}
+
 class SeriesTrackerDB extends Dexie {
   entries!: EntityTable<Entry, 'id'>;
   platforms!: EntityTable<Platform, 'id'>;
+  collections!: EntityTable<Collection, 'id'>;
 
   constructor() {
     super('SeriesTrackerDB');
@@ -94,6 +105,18 @@ class SeriesTrackerDB extends Dexie {
     }).upgrade(tx => {
       return tx.table('entries').toCollection().modify(entry => {
         if (entry.pinned === undefined) entry.pinned = false;
+      });
+    });
+
+    // v6: custom collections. Multi-entry index on collectionIds for fast
+    // membership filtering.
+    this.version(6).stores({
+      entries: '++id, title, type, status, platform, rating, dateAdded, updatedAt, completedAt, deletedAt, pinned, *tags, *collectionIds',
+      platforms: '++id, &name',
+      collections: '++id, &name, createdAt',
+    }).upgrade(tx => {
+      return tx.table('entries').toCollection().modify(entry => {
+        if (!Array.isArray(entry.collectionIds)) entry.collectionIds = [];
       });
     });
   }
