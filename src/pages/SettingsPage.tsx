@@ -29,6 +29,7 @@ import {
   Sun, Moon, Monitor, Download, Upload, Pencil, Trash2,
   AlertTriangle, Bell, RefreshCw, Merge, Tv, FolderOpen, Share2, FileJson, UserRound, ChevronRight,
   Palette, LayoutGrid, Smartphone, Check,
+  FolderHeart,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';

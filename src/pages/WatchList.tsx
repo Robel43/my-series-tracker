@@ -252,17 +252,18 @@ export default function WatchList() {
 
       {/* List */}
       <div className="space-y-2">
-        {filtered.map((entry) => (
-          <Card
-            key={entry.id}
-            className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden border-l-4"
-            onClick={() => navigate(`/edit/${entry.id}`)}
-            style={{
-              borderLeftColor: getEntryColorHsl(entry.colorTag)
-                ? `hsl(${getEntryColorHsl(entry.colorTag)})`
-                : 'transparent',
-            }}
-          >
+        {filtered.map((entry) => {
+          const canSwipeBump = entry.status === 'watching' && entry.type === 'series';
+          const card = (
+            <Card
+              className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden border-l-4"
+              onClick={() => navigate(`/edit/${entry.id}`)}
+              style={{
+                borderLeftColor: getEntryColorHsl(entry.colorTag)
+                  ? `hsl(${getEntryColorHsl(entry.colorTag)})`
+                  : 'transparent',
+              }}
+            >
             <CardContent className="p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -403,8 +404,23 @@ export default function WatchList() {
                 </div>
               </div>
             </CardContent>
-          </Card>
-        ))}
+            </Card>
+          );
+          return (
+            <SwipeableRow
+              key={entry.id}
+              disabled={!canSwipeBump}
+              onSwipeRight={canSwipeBump ? () => handleIncrementEp(entry.id!) : undefined}
+              rightAction={canSwipeBump ? (
+                <div className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold shadow-md">
+                  <SkipForward className="h-3.5 w-3.5" /> +1 ep
+                </div>
+              ) : undefined}
+            >
+              {card}
+            </SwipeableRow>
+          );
+        })}
       </div>
 
       {filtered.length === 0 && entries.length > 0 && (
