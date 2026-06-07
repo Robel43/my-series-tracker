@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
-  Pause, Trash2, Pencil, Tag, Pin,
+  Pause, Trash2, Pencil, Tag, Pin, FolderHeart,
 } from 'lucide-react';
 import { getEntryColorHsl } from '@/db/database';
 import { friendlyDate } from '@/lib/friendlyDate';
@@ -25,6 +25,7 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { RatingDisplay } from '@/components/RatingDisplay';
 import { useState } from 'react';
+import { SwipeableRow } from '@/components/SwipeableRow';
 
 const statusColors: Record<EntryStatus, string> = {
   plan_to_watch: 'bg-info/15 text-info border-info/20',
@@ -52,10 +53,12 @@ export default function WatchList() {
     sort, setSort,
     quickFilter, setQuickFilter,
     tagFilter, setTagFilter,
+    collectionFilter, setCollectionFilter,
     allTags,
     entries,
     filtered,
     platforms,
+    collections,
   } = useWatchListFilters();
 
   const handleQuickComplete = async (id: number) => {
@@ -205,6 +208,38 @@ export default function WatchList() {
               )}
             >
               {t}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Collection filter chips (only when collections exist) */}
+      {collections.length > 0 && (
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
+          <button
+            onClick={() => setCollectionFilter('all')}
+            className={cn(
+              'rounded-full px-3 py-1 text-[11px] font-medium transition-colors whitespace-nowrap inline-flex items-center gap-1',
+              collectionFilter === 'all'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'bg-card text-muted-foreground border border-border/60'
+            )}
+          >
+            <FolderHeart className="h-3 w-3" /> All collections
+          </button>
+          {collections.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setCollectionFilter(String(c.id))}
+              className={cn(
+                'rounded-full px-3 py-1 text-[11px] font-medium transition-colors whitespace-nowrap inline-flex items-center gap-1',
+                collectionFilter === String(c.id)
+                  ? 'bg-primary text-primary-foreground shadow-sm'
+                  : 'bg-card text-muted-foreground border border-border/60'
+              )}
+            >
+              {c.icon && <span>{c.icon}</span>}
+              {c.name}
             </button>
           ))}
         </div>
