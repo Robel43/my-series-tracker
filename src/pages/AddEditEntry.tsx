@@ -12,7 +12,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Card, CardContent } from '@/components/ui/card';
-import { CalendarIcon, Trash2, Save, ArrowLeft, Plus } from 'lucide-react';
+import { CalendarIcon, Trash2, Save, ArrowLeft, Plus, FolderHeart } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -41,6 +41,8 @@ export default function AddEditEntry() {
   const coverArt = watch('coverArt');
   const colorTag = watch('colorTag');
   const pinned = watch('pinned');
+  const collectionIds = watch('collectionIds') ?? [];
+  const collections = useLiveQuery(() => db.collections.toArray()) ?? [];
 
   // Suggest tags already used elsewhere in the app for autocomplete chips.
   const allEntries = useLiveQuery(() => db.entries.toArray()) ?? [];
@@ -377,6 +379,41 @@ export default function AddEditEntry() {
               onChange={(k) => setValue('colorTag', k, { shouldDirty: true })}
             />
           </div>
+
+          {/* Collections */}
+          {collections.length > 0 && (
+            <div className="space-y-1.5">
+              <Label className="flex items-center gap-1.5">
+                <FolderHeart className="h-3.5 w-3.5" /> Collections
+              </Label>
+              <div className="flex flex-wrap gap-1.5">
+                {collections.map((c) => {
+                  const active = collectionIds.includes(c.id!);
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        const next = active
+                          ? collectionIds.filter((x: number) => x !== c.id)
+                          : [...collectionIds, c.id!];
+                        setValue('collectionIds', next, { shouldDirty: true });
+                      }}
+                      className={cn(
+                        'rounded-full px-3 py-1 text-[11px] font-medium transition-colors inline-flex items-center gap-1',
+                        active
+                          ? 'bg-primary text-primary-foreground shadow-sm'
+                          : 'bg-secondary text-muted-foreground'
+                      )}
+                    >
+                      {c.icon && <span>{c.icon}</span>}
+                      {c.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Pinned */}
           <Card className="border-0 shadow-sm">
