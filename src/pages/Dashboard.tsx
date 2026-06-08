@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw, Pin
+  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw, Pin, Hourglass
 } from 'lucide-react';
 import { getEntryColorHsl } from '@/db/database';
 import { differenceInDays } from 'date-fns';
