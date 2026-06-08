@@ -8,6 +8,7 @@ import {
   exportData, importData, saveJsonBackup, triggerFileInput, type ImportMode,
   isNativeBackupSupported, listBackupFiles, shareBackupFile, deleteBackupFile,
   readBackupFile, getBackupsDirectoryUri, type BackupFileInfo,
+  previewImport, applyImport, type ImportPreview,
 } from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
@@ -58,6 +59,8 @@ export default function SettingsPage() {
   const [backupsDir, setBackupsDir] = useState<string | null>(null);
   const [deleteBackup, setDeleteBackup] = useState<BackupFileInfo | null>(null);
   const [userName, setUserNameState] = useState<string>(getUserName);
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
+  const [importApplying, setImportApplying] = useState(false);
 
   const refreshBackups = useCallback(async () => {
     if (!nativeBackups) return;
@@ -131,16 +134,32 @@ export default function SettingsPage() {
   const handleImport = () => {
     triggerFileInput(async (content) => {
       try {
-        const result = await importData(content, importMode);
-        toast.success(`Imported ${result.entriesImported} entries, ${result.platformsImported} platforms`);
-        if (result.errors.length > 0) {
-          toast.warning(`${result.errors.length} items skipped`);
-        }
+        const preview = await previewImport(content);
         setImportDialogOpen(false);
+        setImportPreview(preview);
       } catch (err: any) {
         toast.error(err.message || 'Import failed');
       }
     });
+  };
+
+  const confirmApplyImport = async () => {
+    if (!importPreview) return;
+    setImportApplying(true);
+    try {
+      const result = await applyImport(importPreview.parsed, importMode);
+      toast.success(
+        `Imported ${result.entriesImported} entries, ${result.platformsImported} platforms`
+      );
+      if (result.errors.length > 0) {
+        toast.warning(`${result.errors.length} items skipped`);
+      }
+      setImportPreview(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Import failed — your data was not modified');
+    } finally {
+      setImportApplying(false);
+    }
   };
 
   const handleRenamePlatform = async () => {
