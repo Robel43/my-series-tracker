@@ -18,6 +18,28 @@ import Onboarding, { hasSeenOnboarding } from "@/components/Onboarding";
 import FeatureTour, { hasSeenTour } from "@/components/FeatureTour";
 import { purgeExpiredTrash } from "@/services/entriesService";
 import { refreshWidget } from "@/services/widgetService";
+import { useAndroidBackButton } from "@/hooks/useAndroidBackButton";
+
+function RouterShell() {
+  useAndroidBackButton();
+  return (
+    <div className="mx-auto max-w-md min-h-screen safe-top safe-x">
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/list" element={<WatchList />} />
+        <Route path="/add" element={<AddEditEntry />} />
+        <Route path="/edit/:id" element={<AddEditEntry />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/trash" element={<TrashPage />} />
+        <Route path="/completed" element={<CompletedPage />} />
+        <Route path="/settings/dashboard" element={<CustomizeDashboardPage />} />
+        <Route path="/settings/collections" element={<CollectionsPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+      <BottomNav />
+    </div>
+  );
+}
 
 const App = () => {
   useTheme();
@@ -43,21 +65,7 @@ const App = () => {
       )}
       {!showOnboarding && showTour && <FeatureTour onDone={() => setShowTour(false)} />}
       <BrowserRouter>
-        <div className="mx-auto max-w-md min-h-screen safe-top safe-x">
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/list" element={<WatchList />} />
-            <Route path="/add" element={<AddEditEntry />} />
-            <Route path="/edit/:id" element={<AddEditEntry />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/trash" element={<TrashPage />} />
-            <Route path="/completed" element={<CompletedPage />} />
-            <Route path="/settings/dashboard" element={<CustomizeDashboardPage />} />
-            <Route path="/settings/collections" element={<CollectionsPage />} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          <BottomNav />
-        </div>
+        <RouterShell />
       </BrowserRouter>
     </TooltipProvider>
   );
