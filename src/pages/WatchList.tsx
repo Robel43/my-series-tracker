@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
-  Pause, Trash2, Pencil, Tag, Pin, FolderHeart,
+  Pause, Trash2, Pencil, Tag, Pin, FolderHeart, Shuffle,
 } from 'lucide-react';
 import { getEntryColorHsl } from '@/db/database';
 import { friendlyDate } from '@/lib/friendlyDate';
@@ -60,6 +60,20 @@ export default function WatchList() {
     platforms,
     collections,
   } = useWatchListFilters();
+
+  // Floating "Random from Plan-to-Watch" shortcut. Picks a random
+  // plan_to_watch entry from the *unfiltered* library so the shortcut is
+  // always meaningful even when filters are active.
+  const planToWatch = entries.filter(e => e.status === 'plan_to_watch');
+  const handleRandomPlan = () => {
+    if (planToWatch.length === 0) {
+      toast.info('Nothing in Plan to Watch yet');
+      return;
+    }
+    const pick = planToWatch[Math.floor(Math.random() * planToWatch.length)];
+    toast.success(`Tonight: ${pick.title}`);
+    navigate(`/edit/${pick.id}`);
+  };
 
   const handleQuickComplete = async (id: number) => {
     await quickStatusChange(id, 'completed');
