@@ -22,6 +22,7 @@ export interface DashboardData {
   recentlyCompleted: Entry[];
   platformCounts: [string, number][];
   pinned: Entry[];
+  staleSuggestions: Entry[];
 }
 
 export function useDashboardData(statusView: StatusFilterType): DashboardData {
@@ -120,6 +121,21 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
         new Date(a.updatedAt || a.dateAdded).getTime()
       );
 
+    // Smart suggestions: in-progress series untouched for 60+ days.
+    // Capped at 5 so the section stays scannable.
+    const STALE_DAYS = 60;
+    const staleSuggestions = entries
+      .filter(e =>
+        e.type === 'series' &&
+        (e.status === 'watching' || e.status === 'on_hold') &&
+        differenceInDays(now, new Date(e.updatedAt || e.dateAdded)) >= STALE_DAYS
+      )
+      .sort((a, b) =>
+        new Date(a.updatedAt || a.dateAdded).getTime() -
+        new Date(b.updatedAt || b.dateAdded).getTime()
+      )
+      .slice(0, 5);
+
     return {
       entries,
       totalMovies,
@@ -137,6 +153,7 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       recentlyCompleted,
       platformCounts,
       pinned,
+      staleSuggestions,
     };
   }, [entries, statusView]);
 }
