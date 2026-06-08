@@ -495,6 +495,17 @@ export default function WatchList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {planToWatch.length > 0 && (
+        <button
+          onClick={handleRandomPlan}
+          aria-label="Pick a random title from Plan to Watch"
+          className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-primary text-primary-foreground pl-3.5 pr-4 py-3 shadow-lg shadow-primary/30 active:scale-95 transition-transform"
+        >
+          <Shuffle className="h-4 w-4" />
+          <span className="text-xs font-semibold">Surprise me</span>
+        </button>
+      )}
     </div>
   );
 }
