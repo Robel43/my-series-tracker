@@ -887,6 +887,46 @@ export default function SettingsPage() {
       </AlertDialog>
 
       <p className="text-xs text-muted-foreground text-center mt-8">SeriesTracker v2.1 — 100% Offline</p>
+
+      {/* ─── Import preview / diff ─── */}
+      <AlertDialog open={!!importPreview} onOpenChange={(o) => !o && !importApplying && setImportPreview(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Review import</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-left">
+                <p className="text-xs text-muted-foreground">
+                  Backup from {importPreview ? new Date(importPreview.exportedAt).toLocaleDateString() : ''} · format v{importPreview?.version}
+                </p>
+                <div className="rounded-lg border border-border/60 bg-secondary/40 p-3 space-y-2 text-sm">
+                  <div className="flex justify-between"><span>New entries</span><span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">+{importPreview?.newEntries ?? 0}</span></div>
+                  <div className="flex justify-between"><span>Duplicates {importMode === 'merge' ? '(will be skipped)' : '(will be overwritten)'}</span><span className="font-semibold tabular-nums">{importPreview?.duplicateEntries ?? 0}</span></div>
+                  <div className="h-px bg-border/60" />
+                  <div className="flex justify-between"><span>New platforms</span><span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">+{importPreview?.newPlatforms ?? 0}</span></div>
+                  <div className="flex justify-between text-xs text-muted-foreground"><span>Already on this device</span><span className="tabular-nums">{importPreview?.existingEntryCount ?? 0} entries · {importPreview?.existingPlatformCount ?? 0} platforms</span></div>
+                </div>
+                {importMode === 'replace' && (
+                  <p className="text-xs text-destructive font-medium">
+                    Replace mode will erase your {importPreview?.existingEntryCount ?? 0} existing entries before importing. This cannot be undone.
+                  </p>
+                )}
+                {importPreview?.warnings.map((w, i) => (
+                  <p key={i} className="text-xs text-amber-600 dark:text-amber-400">{w}</p>
+                ))}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={importApplying}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmApplyImport(); }}
+              disabled={importApplying}
+            >
+              {importApplying ? 'Importing…' : (importMode === 'replace' ? 'Replace and import' : 'Import')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
