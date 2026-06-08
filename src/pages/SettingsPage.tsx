@@ -8,6 +8,7 @@ import {
   exportData, importData, saveJsonBackup, triggerFileInput, type ImportMode,
   isNativeBackupSupported, listBackupFiles, shareBackupFile, deleteBackupFile,
   readBackupFile, getBackupsDirectoryUri, type BackupFileInfo,
+  previewImport, applyImport, type ImportPreview,
 } from '@/services/exportImportService';
 import {
   areNotificationsEnabled, setNotificationsEnabled, rescheduleAllReminders,
@@ -58,6 +59,8 @@ export default function SettingsPage() {
   const [backupsDir, setBackupsDir] = useState<string | null>(null);
   const [deleteBackup, setDeleteBackup] = useState<BackupFileInfo | null>(null);
   const [userName, setUserNameState] = useState<string>(getUserName);
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
+  const [importApplying, setImportApplying] = useState(false);
 
   const refreshBackups = useCallback(async () => {
     if (!nativeBackups) return;
@@ -131,16 +134,32 @@ export default function SettingsPage() {
   const handleImport = () => {
     triggerFileInput(async (content) => {
       try {
-        const result = await importData(content, importMode);
-        toast.success(`Imported ${result.entriesImported} entries, ${result.platformsImported} platforms`);
-        if (result.errors.length > 0) {
-          toast.warning(`${result.errors.length} items skipped`);
-        }
+        const preview = await previewImport(content);
         setImportDialogOpen(false);
+        setImportPreview(preview);
       } catch (err: any) {
         toast.error(err.message || 'Import failed');
       }
     });
+  };
+
+  const confirmApplyImport = async () => {
+    if (!importPreview) return;
+    setImportApplying(true);
+    try {
+      const result = await applyImport(importPreview.parsed, importMode);
+      toast.success(
+        `Imported ${result.entriesImported} entries, ${result.platformsImported} platforms`
+      );
+      if (result.errors.length > 0) {
+        toast.warning(`${result.errors.length} items skipped`);
+      }
+      setImportPreview(null);
+    } catch (err: any) {
+      toast.error(err?.message || 'Import failed — your data was not modified');
+    } finally {
+      setImportApplying(false);
+    }
   };
 
   const handleRenamePlatform = async () => {
@@ -868,6 +887,46 @@ export default function SettingsPage() {
       </AlertDialog>
 
       <p className="text-xs text-muted-foreground text-center mt-8">SeriesTracker v2.1 — 100% Offline</p>
+
+      {/* ─── Import preview / diff ─── */}
+      <AlertDialog open={!!importPreview} onOpenChange={(o) => !o && !importApplying && setImportPreview(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Review import</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 text-left">
+                <p className="text-xs text-muted-foreground">
+                  Backup from {importPreview ? new Date(importPreview.exportedAt).toLocaleDateString() : ''} · format v{importPreview?.version}
+                </p>
+                <div className="rounded-lg border border-border/60 bg-secondary/40 p-3 space-y-2 text-sm">
+                  <div className="flex justify-between"><span>New entries</span><span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">+{importPreview?.newEntries ?? 0}</span></div>
+                  <div className="flex justify-between"><span>Duplicates {importMode === 'merge' ? '(will be skipped)' : '(will be overwritten)'}</span><span className="font-semibold tabular-nums">{importPreview?.duplicateEntries ?? 0}</span></div>
+                  <div className="h-px bg-border/60" />
+                  <div className="flex justify-between"><span>New platforms</span><span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">+{importPreview?.newPlatforms ?? 0}</span></div>
+                  <div className="flex justify-between text-xs text-muted-foreground"><span>Already on this device</span><span className="tabular-nums">{importPreview?.existingEntryCount ?? 0} entries · {importPreview?.existingPlatformCount ?? 0} platforms</span></div>
+                </div>
+                {importMode === 'replace' && (
+                  <p className="text-xs text-destructive font-medium">
+                    Replace mode will erase your {importPreview?.existingEntryCount ?? 0} existing entries before importing. This cannot be undone.
+                  </p>
+                )}
+                {importPreview?.warnings.map((w, i) => (
+                  <p key={i} className="text-xs text-amber-600 dark:text-amber-400">{w}</p>
+                ))}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={importApplying}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); confirmApplyImport(); }}
+              disabled={importApplying}
+            >
+              {importApplying ? 'Importing…' : (importMode === 'replace' ? 'Replace and import' : 'Import')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

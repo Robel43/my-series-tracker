@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
-  Pause, Trash2, Pencil, Tag, Pin, FolderHeart,
+  Pause, Trash2, Pencil, Tag, Pin, FolderHeart, Shuffle,
 } from 'lucide-react';
 import { getEntryColorHsl } from '@/db/database';
 import { friendlyDate } from '@/lib/friendlyDate';
@@ -60,6 +60,20 @@ export default function WatchList() {
     platforms,
     collections,
   } = useWatchListFilters();
+
+  // Floating "Random from Plan-to-Watch" shortcut. Picks a random
+  // plan_to_watch entry from the *unfiltered* library so the shortcut is
+  // always meaningful even when filters are active.
+  const planToWatch = entries.filter(e => e.status === 'plan_to_watch');
+  const handleRandomPlan = () => {
+    if (planToWatch.length === 0) {
+      toast.info('Nothing in Plan to Watch yet');
+      return;
+    }
+    const pick = planToWatch[Math.floor(Math.random() * planToWatch.length)];
+    toast.success(`Tonight: ${pick.title}`);
+    navigate(`/edit/${pick.id}`);
+  };
 
   const handleQuickComplete = async (id: number) => {
     await quickStatusChange(id, 'completed');
@@ -481,6 +495,17 @@ export default function WatchList() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {planToWatch.length > 0 && (
+        <button
+          onClick={handleRandomPlan}
+          aria-label="Pick a random title from Plan to Watch"
+          className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-primary text-primary-foreground pl-3.5 pr-4 py-3 shadow-lg shadow-primary/30 active:scale-95 transition-transform"
+        >
+          <Shuffle className="h-4 w-4" />
+          <span className="text-xs font-semibold">Surprise me</span>
+        </button>
+      )}
     </div>
   );
 }

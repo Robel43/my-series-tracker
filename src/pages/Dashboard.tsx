@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw, Pin
+  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw, Pin, Hourglass
 } from 'lucide-react';
 import { getEntryColorHsl } from '@/db/database';
 import { differenceInDays } from 'date-fns';
@@ -423,6 +423,46 @@ export default function Dashboard() {
             </div>
           </CardContent>
         </Card>
+      </div>
+    ) : null,
+
+    staleSuggestions: data.staleSuggestions.length > 0 ? (
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Forgotten Series</h2>
+          <Hourglass className="h-4 w-4 text-muted-foreground" />
+        </div>
+        <p className="text-[11px] text-muted-foreground mb-2 -mt-1">
+          You haven't touched {data.staleSuggestions.length === 1 ? 'this series' : `these ${data.staleSuggestions.length} series`} in 60+ days
+        </p>
+        <div className="space-y-2">
+          {data.staleSuggestions.map((entry) => {
+            const updated = new Date(entry.updatedAt || entry.dateAdded);
+            const daysSince = differenceInDays(new Date(), updated);
+            return (
+              <Card
+                key={entry.id}
+                className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform"
+                onClick={() => navigate(`/edit/${entry.id}`)}
+              >
+                <CardContent className="flex items-center gap-3 p-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
+                    <Hourglass className="h-5 w-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold truncate">{entry.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Last touched {daysSince} days ago{entry.currentSeason ? ` · S${entry.currentSeason}` : ''}{entry.currentEpisode ? ` E${entry.currentEpisode}` : ''}
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="shrink-0 text-[10px] font-semibold bg-muted/60 border-transparent">
+                    {entry.status === 'on_hold' ? 'On hold' : 'Stale'}
+                  </Badge>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
       </div>
     ) : null,
 
