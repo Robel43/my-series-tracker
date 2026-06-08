@@ -36,6 +36,7 @@ const exportSchema = z.object({
 });
 
 type ExportData = z.infer<typeof exportSchema>;
+export type ParsedImport = ExportData;
 
 // ─── Export ───────────────────────────────────────────
 
@@ -70,6 +71,145 @@ export interface ImportResult {
   entriesImported: number;
   platformsImported: number;
   errors: string[];
+}
+
+// ─── Preview / crash-safe import ───────────────────────
+
+export interface ImportPreview {
+  parsed: ParsedImport;
+  // Number of entries that match an existing entry by (title + type), case-insensitive.
+  duplicateEntries: number;
+  newEntries: number;
+  // Platforms in the import file that do not yet exist locally (case-insensitive).
+  newPlatforms: number;
+  existingPlatforms: number;
+  // Totals already on the device — useful for context in the diff UI.
+  existingEntryCount: number;
+  existingPlatformCount: number;
+  exportedAt: string;
+  version: number;
+  warnings: string[];
+}
+
+export async function previewImport(jsonString: string): Promise<ImportPreview> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonString);
+  } catch {
+    throw new Error('Invalid JSON file');
+  }
+  const result = exportSchema.safeParse(parsed);
+  if (!result.success) {
+    throw new Error(
+      'Invalid backup format: ' + result.error.issues.slice(0, 3).map(i => i.message).join('; ')
+    );
+  }
+  const data = result.data;
+
+  const [existingEntries, existingPlatforms] = await Promise.all([
+    db.entries.toArray(),
+    db.platforms.toArray(),
+  ]);
+  const existingKey = new Set(
+    existingEntries.map(e => `${e.title.toLowerCase()}::${e.type}`)
+  );
+  const existingPlatformNames = new Set(
+    existingPlatforms.map(p => p.name.toLowerCase())
+  );
+
+  let duplicateEntries = 0;
+  for (const e of data.entries) {
+    if (existingKey.has(`${e.title.toLowerCase()}::${e.type}`)) duplicateEntries++;
+  }
+  let newPlatforms = 0;
+  for (const p of data.platforms) {
+    if (!existingPlatformNames.has(p.name.toLowerCase())) newPlatforms++;
+  }
+
+  const warnings: string[] = [];
+  if (data.version > 6) {
+    warnings.push(`Backup is from a newer app version (v${data.version}) — some fields may be ignored.`);
+  }
+
+  return {
+    parsed: data,
+    duplicateEntries,
+    newEntries: data.entries.length - duplicateEntries,
+    newPlatforms,
+    existingPlatforms: data.platforms.length - newPlatforms,
+    existingEntryCount: existingEntries.length,
+    existingPlatformCount: existingPlatforms.length,
+    exportedAt: data.exportedAt,
+    version: data.version,
+    warnings,
+  };
+}
+
+/**
+ * Crash-safe apply: runs the entire import inside a single Dexie transaction
+ * so a mid-import failure rolls back cleanly (no half-imported data, no lost
+ * existing data on `replace` mode).
+ */
+export async function applyImport(parsed: ParsedImport, mode: ImportMode): Promise<ImportResult> {
+  const errors: string[] = [];
+  let entriesImported = 0;
+  let platformsImported = 0;
+
+  await db.transaction('rw', db.entries, db.platforms, async () => {
+    if (mode === 'replace') {
+      await db.entries.clear();
+      await db.platforms.clear();
+    }
+
+    const existingPlatformNames = new Set(
+      (await db.platforms.toArray()).map(p => p.name.toLowerCase())
+    );
+    for (const platform of parsed.platforms) {
+      if (!existingPlatformNames.has(platform.name.toLowerCase())) {
+        await db.platforms.add({ name: platform.name } as Platform);
+        existingPlatformNames.add(platform.name.toLowerCase());
+        platformsImported++;
+      }
+    }
+
+    const existingKey = new Set(
+      (await db.entries.toArray()).map(e => `${e.title.toLowerCase()}::${e.type}`)
+    );
+
+    for (const entry of parsed.entries) {
+      const key = `${entry.title.toLowerCase()}::${entry.type}`;
+      if (mode === 'merge' && existingKey.has(key)) {
+        errors.push(`Skipped duplicate: "${entry.title}"`);
+        continue;
+      }
+      const entryData: Omit<Entry, 'id'> = {
+        title: entry.title,
+        type: entry.type,
+        status: entry.status,
+        platform: entry.platform,
+        rating: entry.rating,
+        notes: entry.notes,
+        dateAdded: new Date(entry.dateAdded),
+        updatedAt: entry.updatedAt ? new Date(entry.updatedAt) : new Date(),
+        completedAt: entry.completedAt ? new Date(entry.completedAt) : undefined,
+        totalSeasons: entry.totalSeasons ?? undefined,
+        currentSeason: entry.currentSeason ?? undefined,
+        currentEpisode: entry.currentEpisode ?? undefined,
+        episodesPerSeason: entry.episodesPerSeason ?? undefined,
+        nextReleaseDate: entry.nextReleaseDate ? new Date(entry.nextReleaseDate) : undefined,
+        tags: Array.isArray(entry.tags) ? entry.tags : [],
+        coverArt: entry.coverArt,
+        colorTag: entry.colorTag,
+        pinned: !!entry.pinned,
+        deletedAt: entry.deletedAt ? new Date(entry.deletedAt) : undefined,
+      };
+      await db.entries.add(entryData as Entry);
+      existingKey.add(key);
+      entriesImported++;
+    }
+  });
+
+  return { entriesImported, platformsImported, errors };
 }
 
 export async function importData(jsonString: string, mode: ImportMode): Promise<ImportResult> {
