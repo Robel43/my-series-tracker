@@ -68,6 +68,12 @@ export default function Dashboard() {
   const userName = getUserName();
   const { layout } = useDashboardLayout();
 
+  // First-paint skeleton while Dexie hydrates. Avoids a flash of the
+  // "No entries yet" empty state for returning users.
+  if (data.isLoading) {
+    return <DashboardSkeleton />;
+  }
+
   type SurpriseReason = 'plan' | 'new_ep' | 'season_left' | 'more_seasons';
   const surpriseCandidates = useMemo(() => {
     const now = new Date();
