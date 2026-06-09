@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Entry, getEntryColorHsl } from '@/db/database';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Search, Film, Tv, Star, CheckCircle2, SlidersHorizontal } from 'lucide-react';
+import { Search, Film, Tv, Star, SlidersHorizontal } from 'lucide-react';
 import { RatingDisplay } from '@/components/RatingDisplay';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/EmptyState';
