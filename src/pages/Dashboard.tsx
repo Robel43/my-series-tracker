@@ -661,21 +661,19 @@ export default function Dashboard() {
 
       {/* Empty State */}
       {data.entries.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-br from-primary/20 to-primary/5 mb-5 shadow-sm">
-            <Film className="h-10 w-10 text-primary" />
-          </div>
-          <h2 className="text-lg font-semibold mb-1">No entries yet</h2>
-          <p className="text-sm text-muted-foreground max-w-[240px] mb-4">
-            Start tracking your favorite movies and series
-          </p>
-          <button
-            onClick={() => navigate('/add')}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-md active:scale-95 transition-transform"
-          >
-            Add your first title
-          </button>
-        </div>
+        <EmptyState
+          illustration="sparkle"
+          title="Your dashboard is ready"
+          description="Start tracking the movies and series you watch — your stats, streaks, and suggestions will appear here."
+          action={
+            <button
+              onClick={() => navigate('/add')}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-md active:scale-95 transition-transform"
+            >
+              Add your first title
+            </button>
+          }
+        />
       )}
     </div>
   );
