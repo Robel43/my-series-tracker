@@ -26,6 +26,8 @@ import { toast } from 'sonner';
 import { RatingDisplay } from '@/components/RatingDisplay';
 import { useState } from 'react';
 import { SwipeableRow } from '@/components/SwipeableRow';
+import { EmptyState } from '@/components/EmptyState';
+import { WatchListSkeleton } from '@/components/Skeletons';
 
 const statusColors: Record<EntryStatus, string> = {
   plan_to_watch: 'bg-info/15 text-info border-info/20',
@@ -59,6 +61,7 @@ export default function WatchList() {
     filtered,
     platforms,
     collections,
+    isLoading,
   } = useWatchListFilters();
 
   // Floating "Random from Plan-to-Watch" shortcut. Picks a random
