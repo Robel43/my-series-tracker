@@ -95,15 +95,12 @@ export default function CollectionsPage() {
 
       <div className="space-y-2">
         {collections.length === 0 && (
-          <Card className="border-0 shadow-sm">
-            <CardContent className="p-6 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary mx-auto mb-3">
-                <FolderHeart className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-medium mb-1">No collections yet</p>
-              <p className="text-xs text-muted-foreground">Create one to start organizing your library.</p>
-            </CardContent>
-          </Card>
+          <EmptyState
+            illustration="collections"
+            title="No collections yet"
+            description="Group titles into custom collections like Comfort Rewatches, Date Night, or With the Kids."
+            compact
+          />
         )}
         {collections.map(c => {
           const hsl = getEntryColorHsl(c.color);
