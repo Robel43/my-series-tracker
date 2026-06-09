@@ -162,4 +162,3 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
 
   return { ...computed, isLoading };
 }
-}
