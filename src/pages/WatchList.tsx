@@ -440,42 +440,43 @@ export default function WatchList() {
         })}
       </div>
 
-      {filtered.length === 0 && entries.length > 0 && (
-        <div className="flex flex-col items-center justify-center py-12 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-secondary/60 mb-3">
-            <Search className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <p className="text-sm font-medium mb-1">No matching entries</p>
-          <p className="text-xs text-muted-foreground mb-3">Try adjusting your filters</p>
-          <button
-            onClick={() => {
-              setSearch('');
-              setTypeFilter('all');
-              setStatusFilter('all');
-              setPlatformFilter('all');
-              setQuickFilter('all');
-              setTagFilter('all');
-            }}
-            className="text-xs text-primary font-medium hover:underline"
-          >
-            Clear filters
-          </button>
-        </div>
+      {isLoading && entries.length === 0 && <WatchListSkeleton />}
+      {!isLoading && filtered.length === 0 && entries.length > 0 && (
+        <EmptyState
+          illustration="search"
+          title="No matching entries"
+          description="Try adjusting your filters or clearing the search."
+          action={
+            <button
+              onClick={() => {
+                setSearch('');
+                setTypeFilter('all');
+                setStatusFilter('all');
+                setPlatformFilter('all');
+                setQuickFilter('all');
+                setTagFilter('all');
+              }}
+              className="text-xs text-primary font-medium hover:underline"
+            >
+              Clear filters
+            </button>
+          }
+        />
       )}
-      {entries.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 mb-4">
-            <Film className="h-8 w-8 text-primary" />
-          </div>
-          <p className="text-sm font-medium mb-1">No shows yet</p>
-          <p className="text-xs text-muted-foreground mb-4">Tap + to add your first movie or series</p>
-          <button
-            onClick={() => navigate('/add')}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md active:scale-95 transition-transform"
-          >
-            Add your first title
-          </button>
-        </div>
+      {!isLoading && entries.length === 0 && (
+        <EmptyState
+          illustration="library"
+          title="No shows yet"
+          description="Track every movie and series you watch. Tap + below to add your first title."
+          action={
+            <button
+              onClick={() => navigate('/add')}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md active:scale-95 transition-transform"
+            >
+              Add your first title
+            </button>
+          }
+        />
       )}
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
