@@ -19,7 +19,9 @@ export function useWatchListFilters() {
   // 'all' | numeric collection id stringified
   const [collectionFilter, setCollectionFilter] = useState<string>('all');
 
-  const allEntries = useLiveQuery(() => db.entries.toArray()) ?? [];
+  const allEntriesRaw = useLiveQuery(() => db.entries.toArray());
+  const isLoading = allEntriesRaw === undefined;
+  const allEntries = allEntriesRaw ?? [];
   // Trash items never appear in the watch list.
   const entries = useMemo(() => allEntries.filter(e => !e.deletedAt), [allEntries]);
   const platforms = useLiveQuery(() => db.platforms.toArray()) ?? [];
@@ -88,5 +90,6 @@ export function useWatchListFilters() {
     filtered,
     platforms,
     collections,
+    isLoading,
   };
 }

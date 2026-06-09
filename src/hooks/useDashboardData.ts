@@ -7,6 +7,7 @@ export type StatusFilterType = 'all' | 'movie' | 'series';
 
 export interface DashboardData {
   entries: Entry[];
+  isLoading: boolean;
   totalMovies: number;
   totalSeries: number;
   totalCompleted: number;
@@ -26,11 +27,13 @@ export interface DashboardData {
 }
 
 export function useDashboardData(statusView: StatusFilterType): DashboardData {
-  const allEntries = useLiveQuery(() => db.entries.toArray()) ?? [];
+  const allEntriesRaw = useLiveQuery(() => db.entries.toArray());
+  const isLoading = allEntriesRaw === undefined;
+  const allEntries = allEntriesRaw ?? [];
   // Soft-deleted entries live in the Trash and never appear in normal views.
   const entries = useMemo(() => allEntries.filter(e => !e.deletedAt), [allEntries]);
 
-  return useMemo(() => {
+  const computed = useMemo(() => {
     const totalMovies = entries.filter(e => e.type === 'movie').length;
     const totalSeries = entries.filter(e => e.type === 'series').length;
     const watching = entries.filter(e => e.status === 'watching');
@@ -156,4 +159,6 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       staleSuggestions,
     };
   }, [entries, statusView]);
+
+  return { ...computed, isLoading };
 }

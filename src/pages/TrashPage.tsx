@@ -15,6 +15,7 @@ import { ArrowLeft, Film, Tv, RotateCcw, Trash2, Trash } from 'lucide-react';
 import { differenceInDays } from 'date-fns';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { EmptyState } from '@/components/EmptyState';
 
 export default function TrashPage() {
   const navigate = useNavigate();
@@ -70,13 +71,11 @@ export default function TrashPage() {
       </p>
 
       {trash.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary/60 mb-4">
-            <Trash2 className="h-7 w-7 text-muted-foreground" />
-          </div>
-          <p className="text-sm font-medium mb-1">Trash is empty</p>
-          <p className="text-xs text-muted-foreground">Deleted entries will appear here</p>
-        </div>
+        <EmptyState
+          illustration="trash"
+          title="Trash is empty"
+          description="Deleted entries land here for 30 days before being permanently removed."
+        />
       ) : (
         <div className="space-y-2">
           {trash.map((entry) => {

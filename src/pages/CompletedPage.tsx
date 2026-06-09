@@ -4,9 +4,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Entry, getEntryColorHsl } from '@/db/database';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
-import { Search, Film, Tv, Star, CheckCircle2, SlidersHorizontal } from 'lucide-react';
+import { Search, Film, Tv, Star, SlidersHorizontal } from 'lucide-react';
 import { RatingDisplay } from '@/components/RatingDisplay';
 import { cn } from '@/lib/utils';
+import { EmptyState } from '@/components/EmptyState';
+import { PosterGridSkeleton } from '@/components/Skeletons';
 
 export default function CompletedPage() {
   const navigate = useNavigate();
@@ -15,7 +17,9 @@ export default function CompletedPage() {
   const [sort, setSort] = useState<'newest' | 'highest_rated' | 'title_az'>('newest');
   const [showFilters, setShowFilters] = useState(false);
 
-  const allEntries = useLiveQuery(() => db.entries.toArray()) ?? [];
+  const allEntriesRaw = useLiveQuery(() => db.entries.toArray());
+  const isLoading = allEntriesRaw === undefined;
+  const allEntries = allEntriesRaw ?? [];
 
   const entries = useMemo(() => {
     const searchLower = search.toLowerCase();
@@ -112,28 +116,28 @@ export default function CompletedPage() {
       )}
 
       {/* Grid */}
-      {entries.length > 0 ? (
+      {isLoading && entries.length === 0 ? (
+        <PosterGridSkeleton />
+      ) : entries.length > 0 ? (
         <div className="grid grid-cols-3 gap-3">
           {entries.map((entry) => (
             <CompletedCard key={entry.id} entry={entry} onClick={() => navigate(`/edit/${entry.id}`)} />
           ))}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center py-16 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 mb-4">
-            <CheckCircle2 className="h-8 w-8 text-primary" />
-          </div>
-          <p className="text-sm font-medium mb-1">Nothing completed yet</p>
-          <p className="text-xs text-muted-foreground mb-4">
-            Finished a movie or series? Mark it as completed to see it here.
-          </p>
-          <button
-            onClick={() => navigate('/list')}
-            className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md active:scale-95 transition-transform"
-          >
-            Go to Watch List
-          </button>
-        </div>
+        <EmptyState
+          illustration="completed"
+          title="Nothing completed yet"
+          description="Finished a movie or series? Mark it as completed to see it here."
+          action={
+            <button
+              onClick={() => navigate('/list')}
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-md active:scale-95 transition-transform"
+            >
+              Go to Watch List
+            </button>
+          }
+        />
       )}
     </div>
   );
