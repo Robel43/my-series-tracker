@@ -19,6 +19,7 @@ import {
 import { ArrowLeft, Plus, Pencil, Trash2, FolderHeart } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { EmptyState } from '@/components/EmptyState';
 
 const ICON_CHOICES = ['📺', '🎬', '🍿', '❤️', '⭐', '🔥', '🎉', '😴', '👻', '🚀'];
 
