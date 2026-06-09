@@ -18,6 +18,8 @@ import { RatingDisplay } from '@/components/RatingDisplay';
 import { getUserName } from '@/lib/userProfile';
 import { useDashboardLayout, type DashboardSectionId } from '@/hooks/useDashboardLayout';
 import { ActivitySection } from '@/components/ActivitySection';
+import { EmptyState } from '@/components/EmptyState';
+import { DashboardSkeleton } from '@/components/Skeletons';
 
 const statusIcons: Record<EntryStatus, React.ElementType> = {
   plan_to_watch: Clock,
