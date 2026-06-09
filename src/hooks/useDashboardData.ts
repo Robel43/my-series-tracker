@@ -159,4 +159,7 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       staleSuggestions,
     };
   }, [entries, statusView]);
+
+  return { ...computed, isLoading };
+}
 }
