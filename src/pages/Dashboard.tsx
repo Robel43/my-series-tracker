@@ -133,6 +133,12 @@ export default function Dashboard() {
     { label: 'Completion', value: data.completionRate, icon: Target, gradient: 'from-emerald-500/20 to-emerald-600/5', iconColor: 'text-emerald-500' },
   ], [data.totalMovies, data.totalSeries, data.avgRating, data.totalCompleted, data.completionRate]);
 
+  // First-paint skeleton while Dexie hydrates. Placed after all hooks to keep
+  // hook order stable across renders.
+  if (data.isLoading) {
+    return <DashboardSkeleton />;
+  }
+
   const statusFilterOptions: { key: StatusFilterType; label: string; icon: React.ElementType }[] = [
     { key: 'all', label: 'All', icon: Layers },
     { key: 'movie', label: 'Movies', icon: Film },
