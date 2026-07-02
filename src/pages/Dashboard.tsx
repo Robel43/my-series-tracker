@@ -68,12 +68,6 @@ export default function Dashboard() {
   const userName = getUserName();
   const { layout } = useDashboardLayout();
 
-  // First-paint skeleton while Dexie hydrates. Avoids a flash of the
-  // "No entries yet" empty state for returning users.
-  if (data.isLoading) {
-    return <DashboardSkeleton />;
-  }
-
   type SurpriseReason = 'plan' | 'new_ep' | 'season_left' | 'more_seasons';
   const surpriseCandidates = useMemo(() => {
     const now = new Date();
@@ -138,6 +132,12 @@ export default function Dashboard() {
     { label: 'Completed', value: data.totalCompleted, icon: CheckCircle2, gradient: 'from-primary/20 to-primary/5', iconColor: 'text-primary' },
     { label: 'Completion', value: data.completionRate, icon: Target, gradient: 'from-emerald-500/20 to-emerald-600/5', iconColor: 'text-emerald-500' },
   ], [data.totalMovies, data.totalSeries, data.avgRating, data.totalCompleted, data.completionRate]);
+
+  // First-paint skeleton while Dexie hydrates. Placed after all hooks to keep
+  // hook order stable across renders.
+  if (data.isLoading) {
+    return <DashboardSkeleton />;
+  }
 
   const statusFilterOptions: { key: StatusFilterType; label: string; icon: React.ElementType }[] = [
     { key: 'all', label: 'All', icon: Layers },
