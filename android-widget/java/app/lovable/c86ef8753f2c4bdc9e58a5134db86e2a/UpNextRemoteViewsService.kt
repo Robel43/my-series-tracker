@@ -43,7 +43,12 @@ class UpNextViewsFactory(private val ctx: Context) : RemoteViewsService.RemoteVi
         val row = RemoteViews(ctx.packageName, R.layout.widget_up_next_item)
         row.setTextViewText(R.id.row_title, item.title)
         row.setTextViewText(R.id.row_subtitle, item.subtitle)
-        val fill = Intent().apply { putExtra("entryId", item.id) }
+        val fill = Intent().apply {
+            putExtra("entryId", item.id)
+            // Deep-link URI merged into the template intent → opens the app
+            // and routes to /edit/<id> via the appUrlOpen handler.
+            data = android.net.Uri.parse("seriestracker://entry/${item.id}")
+        }
         row.setOnClickFillInIntent(R.id.row_root, fill)
         return row
     }
