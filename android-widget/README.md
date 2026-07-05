@@ -33,3 +33,31 @@ After you have run `npx cap add android` once:
 
 The widget refreshes whenever you add, edit, or delete an entry, plus a
 passive 30-minute background tick.
+
+## Sizes
+
+Two size variants ship together:
+
+- **Up Next (4×2, resizable up to 5×4)** — scrolling list of the next 5 rows.
+- **Up Next Compact (2×1, resizable up to 3×2)** — single "next up" tile.
+  Backed by `UpNextSmallWidgetProvider`; long-press home screen → Widgets →
+  SeriesTracker → "Up Next Compact".
+
+## Deep-link taps (open a specific entry)
+
+Row taps now open the exact entry via `seriestracker://entry/<id>`. Add this
+intent filter **inside the existing `<activity android:name=".MainActivity">`
+block** of `AndroidManifest.xml` — the snippet is in
+`manifest-snippets.xml`:
+
+```xml
+<intent-filter android:autoVerify="false">
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="seriestracker" android:host="entry" />
+</intent-filter>
+```
+
+The web app already listens for these URLs via `@capacitor/app`'s
+`appUrlOpen` event and navigates to `/edit/<id>`.
