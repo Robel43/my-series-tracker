@@ -9,7 +9,8 @@ export type AccentKey =
   | 'teal'
   | 'rose'
   | 'amber'
-  | 'crimson';
+  | 'crimson'
+  | 'custom';
 
 export interface AccentVars {
   primary: string;
@@ -185,4 +186,68 @@ export function applyAccent(preset: AccentPreset, isDark: boolean) {
   root.style.setProperty('--secondary-foreground', vars.secondaryFg);
   root.style.setProperty('--accent', vars.accent);
   root.style.setProperty('--accent-foreground', vars.accentFg);
+}
+
+// ─── Custom accent from a user-picked hex color ───────
+// Converts a hex color to HSL and derives a full AccentPreset with
+// sensible light/dark variants + tinted secondary/accent surfaces.
+
+function hexToHsl(hex: string): { h: number; s: number; l: number } {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3
+    ? clean.split('').map(c => c + c).join('')
+    : clean.padEnd(6, '0').slice(0, 6);
+  const r = parseInt(full.slice(0, 2), 16) / 255;
+  const g = parseInt(full.slice(2, 4), 16) / 255;
+  const b = parseInt(full.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0;
+  const l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h /= 6;
+  }
+  return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+// Choose a readable foreground for the primary chip.
+function pickPrimaryFg(l: number): string {
+  return l >= 65 ? '20 30% 10%' : '0 0% 100%';
+}
+
+export function buildCustomPreset(hex: string): AccentPreset {
+  const { h, s } = hexToHsl(hex);
+  // Clamp saturation so ultra-grey picks still feel like an accent.
+  const sat = Math.max(35, Math.min(95, s));
+  const lightL = 52;
+  const darkL = 62;
+  return {
+    key: 'custom',
+    label: 'Custom',
+    swatch: `hsl(${h} ${sat}% ${darkL}%)`,
+    light: {
+      primary: `${h} ${sat}% ${lightL}%`,
+      primaryFg: pickPrimaryFg(lightL),
+      ring: `${h} ${sat}% ${lightL}%`,
+      secondary: `${h} 30% 93%`,
+      secondaryFg: `${h} 45% 25%`,
+      accent: `${h} 30% 93%`,
+      accentFg: `${h} 45% 25%`,
+    },
+    dark: {
+      primary: `${h} ${sat}% ${darkL}%`,
+      primaryFg: pickPrimaryFg(darkL),
+      ring: `${h} ${sat}% ${darkL}%`,
+      secondary: `${h} 15% 18%`,
+      secondaryFg: `${h} 20% 85%`,
+      accent: `${h} 15% 18%`,
+      accentFg: `${h} 20% 85%`,
+    },
+  };
 }
