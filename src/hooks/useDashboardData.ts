@@ -24,6 +24,8 @@ export interface DashboardData {
   platformCounts: [string, number][];
   pinned: Entry[];
   staleSuggestions: Entry[];
+  tagCounts: [string, number][];
+  topTag: string | null;
 }
 
 export function useDashboardData(statusView: StatusFilterType): DashboardData {
@@ -139,6 +141,28 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       )
       .slice(0, 5);
 
+    // Tag / genre analytics: count uses across all live entries. Top 5.
+    // Headline "topTag" only when the leader has ≥3 entries AND outpaces
+    // #2 by ≥50% — avoids trivial headlines like "You watch a lot of X"
+    // when it's really only 1 title.
+    const tagMap = new Map<string, number>();
+    entries.forEach(e => {
+      (e.tags ?? []).forEach(t => {
+        const k = t.trim();
+        if (!k) return;
+        tagMap.set(k, (tagMap.get(k) || 0) + 1);
+      });
+    });
+    const tagCounts = [...tagMap.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+    const topTag: string | null =
+      tagCounts.length > 0 &&
+      tagCounts[0][1] >= 3 &&
+      tagCounts[0][1] >= (tagCounts[1]?.[1] ?? 0) * 1.5
+        ? tagCounts[0][0]
+        : null;
+
     return {
       entries,
       totalMovies,
@@ -157,6 +181,8 @@ export function useDashboardData(statusView: StatusFilterType): DashboardData {
       platformCounts,
       pinned,
       staleSuggestions,
+      tagCounts,
+      topTag,
     };
   }, [entries, statusView]);
 
