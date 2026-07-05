@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import BottomNav from "@/components/BottomNav";
@@ -22,6 +22,28 @@ import { useAndroidBackButton } from "@/hooks/useAndroidBackButton";
 
 function RouterShell() {
   useAndroidBackButton();
+  const navigate = useNavigate();
+
+  // Handle deep links from the Android home-screen widget:
+  //   seriestracker://entry/<id> → /edit/<id>
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    (async () => {
+      try {
+        const { App: CapApp } = await import('@capacitor/app');
+        const handle = await CapApp.addListener('appUrlOpen', ({ url }) => {
+          if (!url) return;
+          const match = url.match(/^seriestracker:\/\/entry\/(\d+)/i);
+          if (match) navigate(`/edit/${match[1]}`);
+        });
+        cleanup = () => handle.remove();
+      } catch {
+        // @capacitor/app not available on web — safe to ignore.
+      }
+    })();
+    return () => { cleanup?.(); };
+  }, [navigate]);
+
   return (
     <div className="mx-auto max-w-md min-h-screen safe-top safe-x">
       <Routes>
