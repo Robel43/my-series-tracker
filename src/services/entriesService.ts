@@ -167,6 +167,55 @@ export async function quickStatusChange(id: number, newStatus: EntryStatus): Pro
   await updateEntry(id, { status: newStatus });
 }
 
+// ─── Bulk actions ────────────────────────────────────
+// All bulk ops run in a single Dexie transaction so partial failures don't
+// leave the library in a half-updated state.
+
+export async function bulkUpdateStatus(ids: number[], status: EntryStatus): Promise<number> {
+  if (ids.length === 0) return 0;
+  const now = new Date();
+  await db.transaction('rw', db.entries, async () => {
+    for (const id of ids) {
+      const existing = await db.entries.get(id);
+      if (!existing) continue;
+      const updates: Partial<Entry> = { status, updatedAt: now };
+      if (status === 'completed' && existing.status !== 'completed') {
+        updates.completedAt = now;
+      } else if (status !== 'completed') {
+        updates.completedAt = undefined;
+      }
+      await db.entries.update(id, updates);
+    }
+  });
+  refreshWidget();
+  markUserActivity();
+  return ids.length;
+}
+
+export async function bulkUpdatePlatform(ids: number[], platform: string): Promise<number> {
+  if (ids.length === 0) return 0;
+  const now = new Date();
+  await db.transaction('rw', db.entries, async () => {
+    for (const id of ids) {
+      await db.entries.update(id, { platform, updatedAt: now });
+    }
+  });
+  refreshWidget();
+  return ids.length;
+}
+
+export async function bulkSoftDelete(ids: number[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const now = new Date();
+  await db.transaction('rw', db.entries, async () => {
+    for (const id of ids) {
+      await db.entries.update(id, { deletedAt: now });
+    }
+  });
+  refreshWidget();
+  return ids.length;
+}
+
 /**
  * Smart episode increment for series.
  * - Increments currentEpisode.

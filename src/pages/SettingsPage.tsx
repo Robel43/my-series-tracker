@@ -37,7 +37,9 @@ import { cn } from '@/lib/utils';
 import { getUserName, setUserName } from '@/lib/userProfile';
 
 export default function SettingsPage() {
-  const { theme, setTheme, accent, setAccent, oled, setOled, presets, isDark } = useTheme();
+  const { theme, setTheme, accent, setAccent, oled, setOled, presets, isDark, customHex, setCustomHex } = useTheme();
+  const [customDialogOpen, setCustomDialogOpen] = useState(false);
+  const [customDraft, setCustomDraft] = useState(customHex);
   const navigate = useNavigate();
   const platforms = useLiveQuery(() => db.platforms.toArray()) ?? [];
   const trashCount = useLiveQuery(async () =>
@@ -335,7 +337,37 @@ export default function SettingsPage() {
                   </button>
                 );
               })}
+              {/* Custom color chip */}
+              <button
+                onClick={() => { setCustomDraft(customHex); setCustomDialogOpen(true); }}
+                aria-label="Custom color"
+                title="Custom color"
+                className={cn(
+                  'relative h-9 w-9 rounded-full shadow-sm ring-offset-2 ring-offset-card transition-all active:scale-95',
+                  accent === 'custom' ? 'ring-2 ring-foreground' : 'hover:scale-105',
+                )}
+                style={{
+                  background: accent === 'custom'
+                    ? customHex
+                    : 'conic-gradient(from 0deg, #ef4444, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ec4899, #ef4444)',
+                }}
+              >
+                {accent === 'custom' && (
+                  <Check className="absolute inset-0 m-auto h-4 w-4 text-white drop-shadow" />
+                )}
+              </button>
             </div>
+            {accent === 'custom' && (
+              <p className="text-[10px] text-muted-foreground pl-8">
+                Custom accent: <span className="font-mono">{customHex}</span>
+                <button
+                  onClick={() => { setCustomDraft(customHex); setCustomDialogOpen(true); }}
+                  className="ml-2 text-primary font-medium hover:underline"
+                >
+                  Edit
+                </button>
+              </p>
+            )}
           </div>
 
           {/* OLED toggle — effective only in dark mode */}
@@ -359,6 +391,71 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
       </div>
+
+      {/* Custom color picker dialog */}
+      <Dialog open={customDialogOpen} onOpenChange={setCustomDialogOpen}>
+        <DialogContent className="max-w-xs">
+          <DialogHeader>
+            <DialogTitle>Pick a custom accent</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                value={customDraft}
+                onChange={(e) => setCustomDraft(e.target.value)}
+                className="h-12 w-16 rounded-lg border border-border bg-transparent cursor-pointer"
+                aria-label="Color picker"
+              />
+              <Input
+                value={customDraft}
+                onChange={(e) => {
+                  const v = e.target.value.trim();
+                  if (/^#?[0-9a-fA-F]{0,6}$/.test(v)) {
+                    setCustomDraft(v.startsWith('#') ? v : `#${v}`);
+                  }
+                }}
+                maxLength={7}
+                className="h-9 text-sm font-mono flex-1"
+              />
+            </div>
+            <div
+              className="rounded-xl p-4 flex items-center justify-between"
+              style={{ backgroundColor: `${customDraft}22` }}
+            >
+              <span className="text-sm font-semibold" style={{ color: customDraft }}>
+                Preview
+              </span>
+              <button
+                className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white shadow-sm"
+                style={{ backgroundColor: customDraft }}
+              >
+                Button
+              </button>
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setCustomDialogOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setCustomHex(customDraft);
+                  setAccent('custom');
+                  setCustomDialogOpen(false);
+                  toast.success('Custom accent applied');
+                }}
+              >
+                Apply
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* ─── Personalization ─── */}
       <div>

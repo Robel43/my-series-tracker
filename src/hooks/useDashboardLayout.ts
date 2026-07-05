@@ -13,6 +13,7 @@ export const DASHBOARD_SECTIONS = [
   'surprise',
   'upcoming',
   'topRated',
+  'tagAnalytics',
   'platforms',
   'recentlyCompleted',
 ] as const;
@@ -30,6 +31,7 @@ export const SECTION_LABELS: Record<DashboardSectionId, string> = {
   surprise: 'Surprise me',
   upcoming: 'Upcoming releases',
   topRated: 'Top rated',
+  tagAnalytics: 'Your taste (tags)',
   platforms: 'By platform',
   recentlyCompleted: 'Recently completed',
 };

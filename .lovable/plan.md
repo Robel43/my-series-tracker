@@ -1,74 +1,66 @@
-## Personalization Pack
+Four focused additions, all offline. Each is self-contained.
 
-Three independent features grouped under Settings → Personalization.
+## 1. Custom accent color picker
 
-### 1. Theme picker — accent colors + OLED black
+Extend the accent system so users aren't stuck with the 6 presets.
 
-Extend `useTheme` to track three independent values in localStorage:
-- `mode`: `light | dark | system` (existing)
-- `accent`: one of 6 presets — Purple (current), Blue, Teal, Rose, Amber, Crimson
-- `oled`: boolean, only effective when dark mode is active
+- Add a "Custom" swatch button after the preset row in **SettingsPage** appearance section.
+- Clicking it opens a color-picker dialog with:
+  - Native `<input type="color">` for the base hue
+  - Live preview of a "Save" button and a text sample using the chosen color
+- On save, derive light/dark `AccentVars` from the picked hex (convert to HSL, generate primary/secondary/accent tints with fixed lightness offsets), persist to `localStorage` under `st-accent-custom`, and set `accent = 'custom'`.
+- Update `themePresets.ts`: add `AccentKey = ... | 'custom'`, add helper `buildCustomPreset(hex)` returning an `AccentPreset`.
+- Update `useTheme.ts`: when `accent === 'custom'`, load the stored hex and build the preset dynamically before applying.
 
-How it works:
-- Each accent preset defines HSL values for `--primary`, `--primary-foreground`, `--ring`, and `--secondary/--accent` tint in both light + dark.
-- The hook writes these as inline CSS variables on `:root` so they override `index.css` defaults at runtime.
-- OLED mode adds a `.oled` class on `<html>` (active only alongside `.dark`) that overrides `--background` to pure black (`0 0% 0%`) and `--card` to near-black, for AMOLED battery savings.
+## 2. Widget refinements — tap actions + multiple sizes
 
-Settings UI: a row of 6 colored swatches (tap to select, checkmark on active), plus a "Pure black (OLED)" toggle that appears only when dark mode is on or system-dark.
+Native Android widget changes (already present under `android-widget/`).
 
-### 2. Configurable dashboard sections
+- **Deep-link taps:** in `UpNextWidgetProvider.kt`, change the launch intent to include `entryId` as URI data (`seriestracker://entry/<id>`) so tapping a row opens that entry in edit mode. Add a matching `<intent-filter>` snippet to `manifest-snippets.xml` for the deep link scheme.
+- **Web side:** in `App.tsx`, on Capacitor `appUrlOpen` listener, parse `seriestracker://entry/:id` and `navigate(/edit/:id)`.
+- **Multiple sizes:** duplicate `widget_up_next_info.xml` into two providers:
+  - `widget_up_next_small_info.xml` — 2×2 min, shows 1 item (compact)
+  - `widget_up_next_info.xml` — existing 4×2 list (updated resizeMode with larger max)
+- Update the README with the new sizes and deep-link setup.
 
-Identified sections in `Dashboard.tsx`: **Surprise Me**, **Status Overview**, **Continue Watching**, **Behind On / Catch Up**, **Pinned Favorites**, **Upcoming Releases**, **Top Rated**, **By Platform**, **Recently Completed**.
+## 3. Bulk actions on Watch List
 
-Implementation:
-- New hook `useDashboardLayout()` stores an ordered array of `{ id, visible }` in localStorage under `st-dashboard-layout`, falling back to a default order.
-- Refactor `Dashboard.tsx` so each section is a self-contained component (`<SurpriseSection/>`, `<StatusSection/>`, etc.) in `src/components/dashboard/`. Dashboard then maps `layout.filter(s => s.visible)` and renders the matching component.
-- New page **Settings → Customize Dashboard**: a drag-to-reorder list (using `@dnd-kit/sortable`, already lightweight) with an eye-toggle per row to hide/show. Reset to default button at the bottom.
+Multi-select mode on the list page.
 
-### 3. Android "Up Next" home screen widget
+- Add local state `selection: Set<number>` and `selectMode: boolean` in `WatchList.tsx`.
+- Long-press on a card (via `onPointerDown` + 500ms timer) enters select mode and toggles that entry. Tapping cards then toggles selection instead of navigating.
+- Sticky action bar at the top when `selectMode` is true:
+  - "N selected" + Cancel button
+  - Actions: Change status, Change platform, Move to Trash
+- Actions open small dialogs (reusing existing `Select` + `AlertDialog`), then run through Dexie in a transaction:
+  ```typescript
+  await db.transaction('rw', db.entries, async () => {
+    for (const id of ids) await db.entries.update(id, { status, updatedAt: new Date() });
+  });
+  ```
+- Add helpers in `entriesService.ts`: `bulkUpdateStatus`, `bulkUpdatePlatform`, `bulkSoftDelete`.
 
-Approach: a native Android App Widget that reads the user's "Up Next" data from SharedPreferences, written by the web app via a tiny Capacitor plugin.
+## 4. Genre / tag analytics
 
-Pieces:
-- **Capacitor plugin (local, in `android/`)**: `UpNextWidget` with one method `updateData({ items: [{ title, subtitle, color }] })` that writes JSON to `SharedPreferences` and calls `AppWidgetManager.notifyAppWidgetViewDataChanged()`.
-- **Web side**: `src/services/widgetService.ts` computes Up Next (same logic as Dashboard's Continue Watching + Behind On, top 5), and calls the plugin whenever entries change (in `entriesService` save/delete hooks and on app launch). On web/PWA this is a no-op.
-- **Android widget** (`android/app/src/main/`):
-  - `UpNextWidgetProvider.kt` — handles `onUpdate`, builds a `RemoteViews` with a list adapter.
-  - `UpNextRemoteViewsService.kt` + factory — reads JSON from SharedPreferences, binds rows (title, subtitle, color accent bar).
-  - Layout XML for the widget container and row item, themed to match app's purple primary by default.
-  - `appwidget-provider` XML declaring 4×2 resizable widget with 30-min update period.
-  - Manifest entry registering the provider + service.
-- Tapping a widget row opens the app via a deep link (`app.lovable…://entry/{id}`), handled by the existing router with a new `useEffect` on `App.tsx` that listens for `App.appUrlOpen`.
+Turn the existing free-form `tags` field into insights.
 
-Web/PWA users: widget code is Android-only; settings page shows it as "Android only — pull project to GitHub and run `npx cap sync` after install."
+- New section on Dashboard: **"Your taste"** — top 5 tags by count with a headline like "You watch a lot of Sci-Fi" (uses top tag if ≥3 entries).
+- Add to `useDashboardData.ts`: compute `tagCounts: [string, number][]` (sorted desc, top 5), plus a `topTag` string when the leader has ≥3 entries and outpaces #2 by ≥50%.
+- Add `tagAnalytics` to `DASHBOARD_SECTIONS` in `useDashboardLayout.ts` so it participates in the reorder/hide system.
+- Render in `Dashboard.tsx`: pill chips sized by relative frequency, tapping a chip navigates to `/list?tag=<name>` (WatchList already has `tagFilter` — accept a `?tag=` query param and hydrate it).
 
-### Technical Details
+## Technical notes
 
-Files added:
-- `src/lib/themePresets.ts` — accent color HSL maps
-- `src/components/dashboard/*.tsx` — one file per extracted section
-- `src/hooks/useDashboardLayout.ts`
-- `src/pages/CustomizeDashboardPage.tsx`
-- `src/services/widgetService.ts`
-- `android/app/src/main/java/.../UpNextWidgetProvider.kt`
-- `android/app/src/main/java/.../UpNextRemoteViewsService.kt`
-- `android/app/src/main/res/layout/widget_up_next.xml`
-- `android/app/src/main/res/layout/widget_up_next_item.xml`
-- `android/app/src/main/res/xml/widget_up_next_info.xml`
-- Manifest patch + a small Capacitor plugin wrapper
+- All four features remain 100% offline. No new dependencies.
+- No schema changes — everything uses existing tables/fields.
+- Bulk actions and custom accent both persist to `localStorage` (custom hex) / IndexedDB (bulk updates) atomically.
+- Widget changes require the user to re-run `npx cap sync android` after copying updated files.
 
-Files edited:
-- `src/hooks/useTheme.ts` — extend with accent + OLED
-- `src/index.css` — add `.oled` overrides + base for runtime vars
-- `src/pages/SettingsPage.tsx` — Personalization section (swatches, OLED toggle, "Customize dashboard" link)
-- `src/pages/Dashboard.tsx` — render via layout array
-- `src/App.tsx` — new route `/settings/dashboard`, deep-link handler
-- `src/services/entriesService.ts` — call `widgetService.refresh()` after writes
+## Files touched
 
-Dependencies: `@dnd-kit/core`, `@dnd-kit/sortable` (small, no native deps).
+- `src/lib/themePresets.ts`, `src/hooks/useTheme.ts`, `src/pages/SettingsPage.tsx` — custom accent
+- `android-widget/**`, `src/App.tsx` — widget deep links + sizes
+- `src/pages/WatchList.tsx`, `src/hooks/useWatchListFilters.ts`, `src/services/entriesService.ts` — bulk actions
+- `src/hooks/useDashboardData.ts`, `src/hooks/useDashboardLayout.ts`, `src/pages/Dashboard.tsx` — tag analytics
 
-### Out of scope
-
-- Custom user-defined accent colors (hex picker) — only presets in v1.
-- iOS widget — Android only per request.
-- Adding new dashboard sections (only reorder/hide existing ones).
+Approve and I'll build all four in one pass.

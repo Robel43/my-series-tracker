@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import {
   Film, Tv, Star, Eye, Clock, CheckCircle2, Pause, XCircle,
   CalendarClock, ChevronRight, Layers, Sparkles, TrendingUp,
-  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw, Pin, Hourglass
+  Clapperboard, Monitor, Target, Play, AlertCircle, Shuffle, RefreshCw, Pin, Hourglass, Tag
 } from 'lucide-react';
 import { getEntryColorHsl } from '@/db/database';
 import { differenceInDays } from 'date-fns';
@@ -603,6 +603,43 @@ export default function Dashboard() {
                   </div>
                 ))}
               </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    ) : null,
+
+    tagAnalytics: data.tagCounts.length > 0 ? (
+      <div>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Your Taste</h2>
+          <Tag className="h-4 w-4 text-primary" />
+        </div>
+        {data.topTag && (
+          <p className="text-[11px] text-muted-foreground mb-2 -mt-1">
+            You watch a lot of <span className="font-semibold text-foreground">{data.topTag}</span>
+          </p>
+        )}
+        <Card className="border-0 shadow-sm">
+          <CardContent className="p-4">
+            <div className="flex flex-wrap gap-1.5">
+              {(() => {
+                const max = data.tagCounts[0]?.[1] || 1;
+                return data.tagCounts.map(([name, count]) => {
+                  const scale = 0.75 + (count / max) * 0.45; // 0.75x → 1.2x
+                  return (
+                    <button
+                      key={name}
+                      onClick={() => navigate(`/list?tag=${encodeURIComponent(name)}`)}
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 hover:bg-primary/15 active:scale-95 transition-all"
+                      style={{ fontSize: `${scale * 0.75}rem` }}
+                    >
+                      <span className="font-semibold">{name}</span>
+                      <span className="text-primary/70 tabular-nums">·{count}</span>
+                    </button>
+                  );
+                });
+              })()}
             </div>
           </CardContent>
         </Card>

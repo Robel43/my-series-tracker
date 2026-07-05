@@ -3,6 +3,7 @@ package app.lovable.c86ef8753f2c4bdc9e58a5134db86e2a
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
@@ -39,6 +40,18 @@ class UpNextWidgetPlugin : Plugin() {
         )
         if (ids.isNotEmpty()) {
             mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list)
+        }
+
+        // Also refresh the compact 2x1 variant if any instances exist.
+        val smallIds = mgr.getAppWidgetIds(
+            ComponentName(ctx, UpNextSmallWidgetProvider::class.java)
+        )
+        if (smallIds.isNotEmpty()) {
+            val update = Intent(ctx, UpNextSmallWidgetProvider::class.java).apply {
+                action = AppWidgetManager.ACTION_APPWIDGET_UPDATE
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, smallIds)
+            }
+            ctx.sendBroadcast(update)
         }
 
         call.resolve(JSObject().put("count", items?.length() ?: 0))

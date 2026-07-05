@@ -22,11 +22,19 @@ class UpNextWidgetProvider : AppWidgetProvider() {
             views.setRemoteAdapter(R.id.widget_list, intent)
             views.setEmptyView(R.id.widget_list, R.id.widget_empty)
 
-            // Tap any row → open the app.
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            // Tap any row → open that specific entry via deep link.
+            // The fill-in intent (see UpNextRemoteViewsService) supplies the
+            // per-row `data` URI (seriestracker://entry/<id>) which merges
+            // with this template so the launcher opens the correct entry.
+            val launch = Intent(Intent.ACTION_VIEW).apply {
+                // Base URI — the row fill-in intent overrides `data`.
+                data = android.net.Uri.parse("seriestracker://entry/")
+                `package` = context.packageName
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
             val pending = PendingIntent.getActivity(
                 context, 0, launch,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             )
             views.setPendingIntentTemplate(R.id.widget_list, pending)
 
