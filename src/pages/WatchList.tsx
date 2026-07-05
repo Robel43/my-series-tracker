@@ -566,8 +566,8 @@ export default function WatchList() {
           return (
             <SwipeableRow
               key={entry.id}
-              disabled={!canSwipeBump}
-              onSwipeRight={canSwipeBump ? () => handleIncrementEp(entry.id!) : undefined}
+              disabled={!canSwipeBump || selectMode}
+              onSwipeRight={canSwipeBump && !selectMode ? () => handleIncrementEp(entry.id!) : undefined}
               rightAction={canSwipeBump ? (
                 <div className="flex items-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold shadow-md">
                   <SkipForward className="h-3.5 w-3.5" /> +1 ep
@@ -644,12 +644,93 @@ export default function WatchList() {
         <button
           onClick={handleRandomPlan}
           aria-label="Pick a random title from Plan to Watch"
-          className="fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-primary text-primary-foreground pl-3.5 pr-4 py-3 shadow-lg shadow-primary/30 active:scale-95 transition-transform"
+          className={cn(
+            'fixed bottom-20 right-4 z-30 flex items-center gap-2 rounded-full bg-primary text-primary-foreground pl-3.5 pr-4 py-3 shadow-lg shadow-primary/30 active:scale-95 transition-transform',
+            selectMode && 'hidden'
+          )}
         >
           <Shuffle className="h-4 w-4" />
           <span className="text-xs font-semibold">Surprise me</span>
         </button>
       )}
+
+      {/* Bulk: status */}
+      <Dialog open={bulkStatusOpen} onOpenChange={setBulkStatusOpen}>
+        <DialogContent className="max-w-xs">
+          <DialogHeader>
+            <DialogTitle>Change status</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Set the status for {selected.size} selected {selected.size === 1 ? 'entry' : 'entries'}.
+            </p>
+            <Select value={bulkStatusValue} onValueChange={(v) => setBulkStatusValue(v as EntryStatus)}>
+              <SelectTrigger className="h-9 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(STATUS_LABELS).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setBulkStatusOpen(false)}>Cancel</Button>
+              <Button size="sm" onClick={applyBulkStatus}>Apply</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk: platform */}
+      <Dialog open={bulkPlatformOpen} onOpenChange={setBulkPlatformOpen}>
+        <DialogContent className="max-w-xs">
+          <DialogHeader>
+            <DialogTitle>Change platform</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Move {selected.size} selected {selected.size === 1 ? 'entry' : 'entries'} to a platform.
+            </p>
+            <Select value={bulkPlatformValue} onValueChange={setBulkPlatformValue}>
+              <SelectTrigger className="h-9 text-sm">
+                <SelectValue placeholder="Select platform" />
+              </SelectTrigger>
+              <SelectContent>
+                {platforms.map((p) => (
+                  <SelectItem key={p.id} value={p.name}>{p.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setBulkPlatformOpen(false)}>Cancel</Button>
+              <Button size="sm" onClick={applyBulkPlatform} disabled={!bulkPlatformValue}>Apply</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk: delete */}
+      <AlertDialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Move {selected.size} to Trash?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Selected {selected.size === 1 ? 'entry' : 'entries'} will move to the Trash.
+              You can restore them from Settings → Trash within 30 days.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={applyBulkDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Move to Trash
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
