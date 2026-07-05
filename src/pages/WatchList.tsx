@@ -395,10 +395,18 @@ export default function WatchList() {
       <div className="space-y-2">
         {filtered.map((entry) => {
           const canSwipeBump = entry.status === 'watching' && entry.type === 'series';
+          const isSelected = selected.has(entry.id!);
           const card = (
             <Card
-              className="border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden border-l-4"
-              onClick={() => navigate(`/edit/${entry.id}`)}
+              className={cn(
+                'border-0 shadow-sm cursor-pointer active:scale-[0.98] transition-transform overflow-hidden border-l-4',
+                isSelected && 'ring-2 ring-primary',
+              )}
+              onClick={() => handleCardClick(entry.id!)}
+              onPointerDown={() => startLongPress(entry.id!)}
+              onPointerUp={cancelLongPress}
+              onPointerLeave={cancelLongPress}
+              onPointerCancel={cancelLongPress}
               style={{
                 borderLeftColor: getEntryColorHsl(entry.colorTag)
                   ? `hsl(${getEntryColorHsl(entry.colorTag)})`
@@ -408,6 +416,14 @@ export default function WatchList() {
             <CardContent className="p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-3 min-w-0 flex-1">
+                  {selectMode && (
+                    <div className={cn(
+                      'flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 mt-1',
+                      isSelected ? 'bg-primary border-primary text-primary-foreground' : 'border-border bg-transparent'
+                    )}>
+                      {isSelected && <CheckSquare className="h-3 w-3" />}
+                    </div>
+                  )}
                   {entry.coverArt ? (
                     <img
                       src={entry.coverArt}
