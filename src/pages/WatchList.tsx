@@ -1,13 +1,18 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useWatchListFilters } from '@/hooks/useWatchListFilters';
 import { STATUS_LABELS, type EntryStatus } from '@/db/database';
-import { quickStatusChange, incrementEpisode, deleteEntry, togglePinned } from '@/services/entriesService';
+import {
+  quickStatusChange, incrementEpisode, deleteEntry, togglePinned,
+  bulkUpdateStatus, bulkUpdatePlatform, bulkSoftDelete,
+} from '@/services/entriesService';
 import { cancelEntryReminders } from '@/services/notificationsService';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
@@ -17,14 +22,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   Search, Film, Tv, Star, Calendar, CheckCircle2, Play, SkipForward, MoreVertical,
-  Pause, Trash2, Pencil, Tag, Pin, FolderHeart, Shuffle,
+  Pause, Trash2, Pencil, Tag, Pin, FolderHeart, Shuffle, X, CheckSquare,
 } from 'lucide-react';
 import { getEntryColorHsl } from '@/db/database';
 import { friendlyDate } from '@/lib/friendlyDate';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { RatingDisplay } from '@/components/RatingDisplay';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { SwipeableRow } from '@/components/SwipeableRow';
 import { EmptyState } from '@/components/EmptyState';
 import { WatchListSkeleton } from '@/components/Skeletons';
@@ -46,7 +51,19 @@ const QUICK_FILTERS = [
 
 export default function WatchList() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [deleteTarget, setDeleteTarget] = useState<{ id: number; title: string } | null>(null);
+
+  // ── Multi-select / bulk actions ────────────────────
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkStatusOpen, setBulkStatusOpen] = useState(false);
+  const [bulkPlatformOpen, setBulkPlatformOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkStatusValue, setBulkStatusValue] = useState<EntryStatus>('watching');
+  const [bulkPlatformValue, setBulkPlatformValue] = useState<string>('');
+  const longPressTimer = useRef<number | null>(null);
+
   const {
     search, setSearch,
     typeFilter, setTypeFilter,
@@ -63,6 +80,76 @@ export default function WatchList() {
     collections,
     isLoading,
   } = useWatchListFilters();
+
+  // Hydrate tag filter from ?tag= on route change (dashboard deep-link).
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const t = params.get('tag');
+    if (t && t !== tagFilter) setTagFilter(t);
+     
+  }, [location.search]);
+
+  const exitSelectMode = () => {
+    setSelectMode(false);
+    setSelected(new Set());
+  };
+
+  const toggleSelect = (id: number) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const startLongPress = (id: number) => {
+    if (longPressTimer.current) window.clearTimeout(longPressTimer.current);
+    longPressTimer.current = window.setTimeout(() => {
+      setSelectMode(true);
+      setSelected(new Set([id]));
+    }, 450);
+  };
+  const cancelLongPress = () => {
+    if (longPressTimer.current) {
+      window.clearTimeout(longPressTimer.current);
+      longPressTimer.current = null;
+    }
+  };
+
+  const handleCardClick = (id: number) => {
+    if (selectMode) {
+      toggleSelect(id);
+    } else {
+      navigate(`/edit/${id}`);
+    }
+  };
+
+  const selectedIds = () => Array.from(selected);
+
+  const applyBulkStatus = async () => {
+    const ids = selectedIds();
+    await bulkUpdateStatus(ids, bulkStatusValue);
+    toast.success(`Updated ${ids.length} ${ids.length === 1 ? 'entry' : 'entries'}`);
+    setBulkStatusOpen(false);
+    exitSelectMode();
+  };
+
+  const applyBulkPlatform = async () => {
+    const ids = selectedIds();
+    if (!bulkPlatformValue) return;
+    await bulkUpdatePlatform(ids, bulkPlatformValue);
+    toast.success(`Moved ${ids.length} to ${bulkPlatformValue}`);
+    setBulkPlatformOpen(false);
+    exitSelectMode();
+  };
+
+  const applyBulkDelete = async () => {
+    const ids = selectedIds();
+    await bulkSoftDelete(ids);
+    toast.success(`Moved ${ids.length} to Trash`);
+    setBulkDeleteOpen(false);
+    exitSelectMode();
+  };
 
   // Floating "Random from Plan-to-Watch" shortcut. Picks a random
   // plan_to_watch entry from the *unfiltered* library so the shortcut is
@@ -115,6 +202,43 @@ export default function WatchList() {
 
   return (
     <div className="px-4 pb-24 pt-4">
+      {selectMode && (
+        <div className="sticky top-0 z-20 -mx-4 mb-3 px-4 py-2.5 bg-primary text-primary-foreground shadow-md flex items-center gap-2">
+          <button
+            onClick={exitSelectMode}
+            className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-primary-foreground/10"
+            aria-label="Cancel selection"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <span className="text-sm font-semibold flex-1">
+            {selected.size} selected
+          </span>
+          <button
+            onClick={() => setBulkStatusOpen(true)}
+            disabled={selected.size === 0}
+            className="rounded-md px-2.5 py-1 text-xs font-medium bg-primary-foreground/15 hover:bg-primary-foreground/25 disabled:opacity-50"
+          >
+            Status
+          </button>
+          <button
+            onClick={() => setBulkPlatformOpen(true)}
+            disabled={selected.size === 0}
+            className="rounded-md px-2.5 py-1 text-xs font-medium bg-primary-foreground/15 hover:bg-primary-foreground/25 disabled:opacity-50"
+          >
+            Platform
+          </button>
+          <button
+            onClick={() => setBulkDeleteOpen(true)}
+            disabled={selected.size === 0}
+            className="flex h-8 w-8 items-center justify-center rounded-lg bg-destructive/90 hover:bg-destructive disabled:opacity-50"
+            aria-label="Delete selected"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       <h1 className="text-2xl font-bold tracking-tight mb-3">Watch List</h1>
 
       {/* Search */}
