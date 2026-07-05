@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type Entry, type EntryStatus } from '@/db/database';
 import { isFuture } from 'date-fns';
@@ -15,9 +15,25 @@ export function useWatchListFilters() {
   const [platformFilter, setPlatformFilter] = useState<string>('all');
   const [sort, setSort] = useState<SortOption>('newest');
   const [quickFilter, setQuickFilter] = useState<QuickFilter>('all');
-  const [tagFilter, setTagFilter] = useState<string>('all');
+  const [tagFilter, setTagFilter] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'all';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('tag') || 'all';
+  });
   // 'all' | numeric collection id stringified
   const [collectionFilter, setCollectionFilter] = useState<string>('all');
+
+  // Sync tag filter from ?tag= query param when it changes (deep-link from
+  // dashboard tag analytics chips).
+  useEffect(() => {
+    const onPop = () => {
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('tag');
+      if (t) setTagFilter(t);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   const allEntriesRaw = useLiveQuery(() => db.entries.toArray());
   const isLoading = allEntriesRaw === undefined;
