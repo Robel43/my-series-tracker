@@ -454,3 +454,192 @@ describe('platform operations', () => {
     expect(platforms[0].name).toBe('Target');
   });
 });
+
+// ─── Fuzzy search ─────────────────────────────────────
+
+describe('fuzzySearchEntries', () => {
+  const makeEntry = (overrides: Partial<Entry>): Entry => ({
+    title: '',
+    type: 'movie',
+    status: 'watching',
+    platform: '',
+    rating: 0,
+    notes: '',
+    dateAdded: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  } as Entry);
+
+  const entries: Entry[] = [
+    makeEntry({ title: 'Inception', notes: 'dreams within dreams', platform: 'Netflix', tags: ['sci-fi'] }),
+    makeEntry({ title: 'Interstellar', notes: 'space epic', platform: 'HBO', tags: ['sci-fi'] }),
+    makeEntry({ title: 'The Godfather', notes: 'mafia classic', platform: 'Prime', tags: ['drama'] }),
+  ];
+
+  it('returns all entries for empty query', () => {
+    expect(fuzzySearchEntries(entries, '')).toHaveLength(3);
+    expect(fuzzySearchEntries(entries, '   ')).toHaveLength(3);
+  });
+
+  it('finds exact title match', () => {
+    const result = fuzzySearchEntries(entries, 'Inception');
+    expect(result[0].title).toBe('Inception');
+  });
+
+  it('is typo-tolerant', () => {
+    const result = fuzzySearchEntries(entries, 'Intersteller'); // missing "a"
+    expect(result[0]?.title).toBe('Interstellar');
+  });
+
+  it('matches notes', () => {
+    const result = fuzzySearchEntries(entries, 'mafia');
+    expect(result[0]?.title).toBe('The Godfather');
+  });
+
+  it('matches tags', () => {
+    const result = fuzzySearchEntries(entries, 'drama');
+    expect(result.some(e => e.title === 'The Godfather')).toBe(true);
+  });
+
+  it('returns empty for no match', () => {
+    const result = fuzzySearchEntries(entries, 'zzzznothingzzz');
+    expect(result).toHaveLength(0);
+  });
+});
+
+// ─── Collections ──────────────────────────────────────
+
+describe('collectionsService', () => {
+  beforeEach(async () => {
+    await db.collections.clear();
+    await db.entries.clear();
+  });
+
+  it('creates a collection with trimmed name', async () => {
+    const id = await createCollection({ name: '  Favorites  ' });
+    const c = await db.collections.get(id);
+    expect(c?.name).toBe('Favorites');
+  });
+
+  it('rejects empty name', async () => {
+    await expect(createCollection({ name: '   ' })).rejects.toThrow(/required/i);
+  });
+
+  it('rejects duplicate name case-insensitively', async () => {
+    await createCollection({ name: 'Favorites' });
+    await expect(createCollection({ name: 'favorites' })).rejects.toThrow(/exists/i);
+  });
+
+  it('lists collections sorted by name', async () => {
+    await createCollection({ name: 'Zeta' });
+    await createCollection({ name: 'Alpha' });
+    await createCollection({ name: 'Mike' });
+    const list = await listCollections();
+    expect(list.map(c => c.name)).toEqual(['Alpha', 'Mike', 'Zeta']);
+  });
+
+  it('rename updates the collection', async () => {
+    const id = await createCollection({ name: 'Old' });
+    await renameCollection(id, 'New');
+    expect((await db.collections.get(id))?.name).toBe('New');
+  });
+
+  it('delete prunes collection id from entries', async () => {
+    const cid = await createCollection({ name: 'Watchlist' });
+    const otherCid = await createCollection({ name: 'Other' });
+    await db.entries.add({
+      title: 'A', type: 'movie', status: 'watching', platform: '',
+      rating: 0, notes: '', dateAdded: new Date(), updatedAt: new Date(),
+      collectionIds: [cid, otherCid],
+    });
+
+    await deleteCollection(cid);
+
+    expect(await db.collections.get(cid)).toBeUndefined();
+    const entries = await db.entries.toArray();
+    expect(entries[0].collectionIds).toEqual([otherCid]);
+  });
+
+  it('countEntriesInCollection returns correct count', async () => {
+    const cid = await createCollection({ name: 'Faves' });
+    await db.entries.bulkAdd([
+      { title: 'A', type: 'movie', status: 'watching', platform: '', rating: 0, notes: '', dateAdded: new Date(), updatedAt: new Date(), collectionIds: [cid] } as Entry,
+      { title: 'B', type: 'movie', status: 'watching', platform: '', rating: 0, notes: '', dateAdded: new Date(), updatedAt: new Date(), collectionIds: [cid] } as Entry,
+      { title: 'C', type: 'movie', status: 'watching', platform: '', rating: 0, notes: '', dateAdded: new Date(), updatedAt: new Date() } as Entry,
+    ]);
+    expect(await countEntriesInCollection(cid)).toBe(2);
+  });
+});
+
+// ─── Bulk actions ─────────────────────────────────────
+
+describe('bulk actions', () => {
+  beforeEach(async () => {
+    await db.entries.clear();
+  });
+
+  async function seed(): Promise<number[]> {
+    const now = new Date();
+    return await Promise.all([
+      db.entries.add({ title: 'A', type: 'movie', status: 'watching', platform: 'Netflix', rating: 0, notes: '', dateAdded: now, updatedAt: now } as Entry),
+      db.entries.add({ title: 'B', type: 'series', status: 'watching', platform: 'Netflix', rating: 0, notes: '', dateAdded: now, updatedAt: now } as Entry),
+      db.entries.add({ title: 'C', type: 'movie', status: 'plan_to_watch', platform: 'Hulu', rating: 0, notes: '', dateAdded: now, updatedAt: now } as Entry),
+    ]);
+  }
+
+  it('bulkUpdateStatus updates all and sets completedAt when completed', async () => {
+    const ids = await seed();
+    const count = await bulkUpdateStatus(ids, 'completed');
+    expect(count).toBe(3);
+    const entries = await db.entries.toArray();
+    for (const e of entries) {
+      expect(e.status).toBe('completed');
+      expect(e.completedAt).toBeInstanceOf(Date);
+    }
+  });
+
+  it('bulkUpdateStatus clears completedAt when moving away from completed', async () => {
+    const ids = await seed();
+    await bulkUpdateStatus(ids, 'completed');
+    await bulkUpdateStatus(ids, 'watching');
+    const entries = await db.entries.toArray();
+    for (const e of entries) {
+      expect(e.status).toBe('watching');
+      expect(e.completedAt).toBeUndefined();
+    }
+  });
+
+  it('bulkUpdatePlatform updates all', async () => {
+    const ids = await seed();
+    const count = await bulkUpdatePlatform(ids, 'Disney+');
+    expect(count).toBe(3);
+    const entries = await db.entries.toArray();
+    expect(entries.every(e => e.platform === 'Disney+')).toBe(true);
+  });
+
+  it('bulkSoftDelete sets deletedAt on all', async () => {
+    const ids = await seed();
+    const count = await bulkSoftDelete(ids);
+    expect(count).toBe(3);
+    const entries = await db.entries.toArray();
+    expect(entries.every(e => e.deletedAt instanceof Date)).toBe(true);
+  });
+
+  it('empty id list is a no-op', async () => {
+    await seed();
+    expect(await bulkUpdateStatus([], 'completed')).toBe(0);
+    expect(await bulkUpdatePlatform([], 'X')).toBe(0);
+    expect(await bulkSoftDelete([])).toBe(0);
+    const entries = await db.entries.toArray();
+    expect(entries.every(e => e.deletedAt === undefined)).toBe(true);
+  });
+
+  it('skips non-existent ids gracefully', async () => {
+    const ids = await seed();
+    const count = await bulkUpdateStatus([...ids, 99999], 'dropped');
+    // Returns requested count even if some are missing — underlying update() no-ops.
+    expect(count).toBe(ids.length + 1);
+    const entries = await db.entries.toArray();
+    expect(entries.every(e => e.status === 'dropped')).toBe(true);
+  });
+});
