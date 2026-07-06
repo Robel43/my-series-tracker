@@ -7,6 +7,15 @@ import {
   getReminderPrefs, setReminderPrefs,
   areNotificationsEnabled, setNotificationsEnabled,
 } from '@/services/notificationsService';
+import { fuzzySearchEntries } from '@/lib/fuzzy';
+import {
+  createCollection, renameCollection, deleteCollection,
+  listCollections, countEntriesInCollection,
+} from '@/services/collectionsService';
+import {
+  bulkUpdateStatus, bulkUpdatePlatform, bulkSoftDelete,
+} from '@/services/entriesService';
+import type { Entry } from '@/db/database';
 
 // ─── Form Validation Tests ─────────────────────────────
 
