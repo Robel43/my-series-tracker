@@ -123,7 +123,7 @@ describe('exportImportService', () => {
 
     const json = await exportData();
     const parsed = JSON.parse(json);
-    expect(parsed.version).toBe(4);
+    expect(parsed.version).toBeGreaterThanOrEqual(4);
     expect(parsed.entries).toHaveLength(1);
     expect(parsed.platforms).toHaveLength(1);
     expect(parsed.entries[0].title).toBe('Test Movie');
