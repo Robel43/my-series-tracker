@@ -13,3 +13,26 @@ label{display:flex;flex-direction:column;gap:6px;font-size:15px;font-weight:650;
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 
 .search input:not([type=checkbox]){background:transparent;border:0;padding:11px 0;min-width:0;flex:1}
+
+/* Phone acceptance: compact Details hierarchy and horizontal search. */
+.search{flex-direction:row;font-weight:400}
+.search input:not([type=checkbox]){font-weight:400}
+.toast{position:fixed;z-index:6;top:84px;left:50%;transform:translateX(-50%);width:min(calc(100% - 24px),460px);pointer-events:none;margin:0;box-shadow:var(--shadow)}
+.segmented[role=tablist] button:nth-child(2){flex:1.35}
+@media(max-width:480px){
+ .top{height:66px;padding-block:8px}
+ .content{padding-top:12px}
+ .content>.heading{margin-bottom:10px}
+ .series-hero{margin-bottom:9px}
+ .series-hero>.art{aspect-ratio:16/4.3}
+ .hero-copy{padding:9px 12px}
+ .hero-copy h1{font-size:24px}
+ .hero-copy p{margin-top:3px}
+ .series-summary{margin:9px 0;gap:10px}
+ .ring{width:80px;height:80px}
+ .next-panel{gap:3px;padding:8px 10px}
+ .next-panel strong{font-size:20px}
+ .segmented[role=tablist]{margin:12px 0 8px;padding:3px;gap:3px}
+ .segmented[role=tablist] button{padding:5px 2px}
+ .toast{top:72px}
+}
