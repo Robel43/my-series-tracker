@@ -1,84 +1,125 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { createRoot } from 'react-dom/client';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db, importLegacyBackup, exportFoundation, getOriginalBackup } from './db.mjs';
-import { inspectLegacyBackup, MIGRATION_LIMIT } from './migration.mjs';
-import { registerOfflineWorker } from './sw';
-import './utility.css';
+import React,{useEffect,useRef,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {useLiveQuery} from 'dexie-react-hooks';
+import {db} from './db.mjs';
+import {registerOfflineWorker} from './sw';
+import {MigrationPanel} from './MigrationPanel';
+import {addManualTitle,formatRating,getNextEpisode,latestWatch,markWatched,undoLatestWatch,updateRating} from './tracker.mjs';
+import './aurora.css';
 
-type Plan = Awaited<ReturnType<typeof inspectLegacyBackup>>;
-const download = (text: string, name: string) => {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  const a = document.createElement('a'); a.href = url; a.download = name;
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-};
-function App() {
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [error, setError] = useState('');
-  const [status, setStatus] = useState('');
-  const [offline, setOffline] = useState('Checking offline capability…');
-  const [update, setUpdate] = useState<(() => void) | null>(null);
-  const [busy, setBusy] = useState(false);
-  const locked = useRef(false);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const migration = useLiveQuery(() => db.table('migrations').toArray(), []);
-  const count = useLiveQuery(() => db.table('entries').count(), []);
-  useEffect(() => { void registerOfflineWorker(action => setUpdate(() => action), setOffline); }, []);
-  async function choose(file?: File) {
-    if (!file || locked.current) return;
-    locked.current = true; setBusy(true); setError(''); setStatus(''); setPlan(null);
-    try {
-      if (file.size > MIGRATION_LIMIT) throw new Error('This backup is too large for the migration utility.');
-      const original = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer());
-      setPlan(await inspectLegacyBackup(original));
-    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to read backup'); }
-    finally { locked.current = false; setBusy(false); if (fileInput.current) fileInput.current.value = ''; }
-  }
-  async function confirm() {
-    if (!plan || locked.current) return;
-    locked.current = true; setBusy(true); setError('');
-    try {
-      const result = await importLegacyBackup(db, plan.originalText);
-      setStatus(result.alreadyImported ? 'This exact backup was already imported. No duplicates added.' : 'Migration completed. All ' + result.summary.entries + ' source entries retained. Your original backup is also stored here.');
-      setPlan(null);
-    } catch (e) { setError(e instanceof Error ? e.message : 'Import failed; existing data was not replaced.'); }
-    finally { locked.current = false; setBusy(false); }
-  }
-  async function exportFile(original: boolean) {
-    try {
-      const value = original ? await getOriginalBackup() : await exportFoundation();
-      if (!value) { setError('No original backup has been imported.'); return; }
-      download(value, original ? 'seriestracker-original-backup.json' : 'seriestracker-foundation-backup.json');
-    } catch { setError('Could not export. Keep your original file safe.'); }
-  }
-  return <main>
-    <header><h1>SeriesTracker</h1><p>Phase 1 · Data migration utility</p></header>
-    <p>Private local storage. This is a technical preview, not the approved app design. Your installed Android app is not changed.</p>
-    <section aria-labelledby="storage"><h2 id="storage">Local library</h2>
-      <p data-testid="entry-count">{count === undefined ? 'Loading…' : count + ' titles stored'}</p>
-      <p role="status">{offline}</p>
-      {update && <button disabled={busy} onClick={update}>Apply available update</button>}
-      {migration && migration.length > 0 && <><p>Original migration file retained.</p><button onClick={() => exportFile(true)}>Download original backup</button><button onClick={() => exportFile(false)}>Export foundation data</button></>}
-    </section>
-    <section aria-labelledby="migrate"><h2 id="migrate">Import existing library</h2>
-      <p>Select your existing JSON backup. Review the counts before importing. Import is enabled only in an empty foundation library; no destructive replace or merge.</p>
-      <label htmlFor="backup-file">Choose JSON backup</label>
-      <input ref={fileInput} type="file" id="backup-file" accept=".json,application/json" disabled={busy} onChange={e => void choose(e.target.files?.[0])}/>
-      {plan && <div data-testid="import-preview">
-        <h3>Migration preview</h3>
-        <dl><dt>Backup version</dt><dd>{plan.summary.version}</dd><dt>Titles</dt><dd>{plan.summary.entries}</dd><dt>Movies</dt><dd>{plan.summary.movies}</dd><dt>Series</dt><dd>{plan.summary.series}</dd><dt>Platforms</dt><dd>{plan.summary.platforms}</dd><dt>Collections</dt><dd>{plan.summary.collections}</dd><dt>Weekly reminders</dt><dd>{plan.summary.reminderEntries}</dd></dl>
-        {plan.warnings.length > 0 && <ul>{plan.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul>}
-        <p>Episode progress is preserved as recorded; individual watch dates are not invented.</p>
-        <button onClick={confirm} disabled={busy}>Confirm migration</button><button onClick={() => setPlan(null)} disabled={busy}>Cancel</button>
-      </div>}
-    </section>
-    {status && <p data-testid="migration-status" role="status">{status}</p>}
-    {error && <p role="alert">{error}</p>}
-    <footer><small>Keep an independent JSON backup. Never clear site data to update the PWA.</small></footer>
-  </main>;
+type Title={id:string;title:string;type:'movie'|'series';status:string;rating?:number|null;platform?:string;notes?:string;coverArt?:string;tags?:string[];legacyProgress?:Record<string,number>|null;progressOrigin?:string;nextReleaseDate?:string|null;deletedAt?:string;metadataId?:number;};
+type Episode={id:string;entryId:string;seasonId:string;seasonNumber:number;number:number;released?:boolean;airDate?:string|null};
+type Watch={id:string;entryId:string;episodeId:string|null;episodeNumber?:number;seasonNumber?:number;watchedAt:string;sequence:number};
+type Season={id:string;entryId:string;number:number;episodeCount:number};
+const statuses=[['all','All'],['watching','Watching'],['plan_to_watch','Plan'],['on_hold','On hold'],['completed','Completed'],['dropped','Dropped']] as const;
+const statusName=(s:string)=>statuses.find(x=>x[0]===s)?.[1]??s;
+const epLabel=(ep:Episode)=>'S'+ep.seasonNumber+' · E'+ep.number;
+const dateLabel=(date:string)=>new Date(date).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const safeCover=(value?:string)=>value&&/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(value)?value:null;
+function Icon({name}:{name:string}){const paths:Record<string,React.ReactNode>={home:<><path d="M3 10 12 3l9 7v10h-6v-7H9v7H3Z"/></>,library:<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-5 4h3"/></>,calendar:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/></>,insights:<><path d="M5 20V13m7 7V4m7 16V9"/></>,more:<><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></>,sun:<><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2m10-10 2-2"/></>,moon:<path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/>,search:<><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></>,back:<path d="m15 5-7 7 7 7"/>,next:<path d="m9 5 7 7-7 7"/>,plus:<path d="M12 5v14M5 12h14"/>,check:<path d="m5 12 5 5 9-11"/>,film:<><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/></>,grid:<><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,list:<path d="M4 6h16M4 12h16M4 18h16"/>,close:<path d="m6 6 12 12M18 6 6 18"/>};return <svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]??paths.film}</svg>}
+function Art({title,small=false}:{title:Title;small?:boolean}){const src=safeCover(title.coverArt);return <div className={'art '+(small?'small-art':'')} aria-hidden="true">{src?<img src={src} alt="" />:<><Icon name="film"/>{!small&&<span>{title.type==='movie'?'Movie':'Series'}</span>}</>}</div>}
+function Progress({watched,total}:{watched:number;total:number}){return <div className="progress"><progress value={watched} max={total||1}/><span>{watched} / {total} watched</span></div>}
+function Primary({children,onClick,disabled=false}:{children:React.ReactNode;onClick:()=>void;disabled?:boolean}){return <button className="primary" onClick={onClick} disabled={disabled}>{children}</button>}
+function Header({light,setLight,navigate}:{light:boolean;setLight:(v:boolean)=>void;navigate:(v:string)=>void}){return <header className="top"><div className="brand">Series<span>Tracker</span></div><div className="top-actions"><button className="round" aria-label={light?'Dark mode':'Light mode'} onClick={()=>setLight(!light)}><Icon name={light?'sun':'moon'}/></button><button className="round" aria-label="Open library search" onClick={()=>navigate('library?search=1')}><Icon name="search"/></button></div></header>}
+function App(){
+ const [route,setRoute]=useState(location.hash.slice(1)||'home'),[light,setLight]=useState(()=>localStorage.getItem('series-theme')==='light'),[offline,setOffline]=useState('Checking offline capability…'),[update,setUpdate]=useState<(()=>void)|null>(null);
+ const [query,setQuery]=useState(''),[filter,setFilter]=useState('all'),[grid,setGrid]=useState(()=>localStorage.getItem('series-view')==='grid'),[selecting,setSelecting]=useState(false),[selected,setSelected]=useState<string[]>([]);
+ const [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);const locked=useRef(false);const searchRef=useRef<HTMLInputElement>(null);
+ const entries=useLiveQuery(async()=>await db.table('entries').toArray() as Title[],[])??[];
+ const episodes=useLiveQuery(async()=>await db.table('episodes').toArray() as Episode[],[])??[];
+ const events=useLiveQuery(async()=>await db.table('viewingEvents').toArray() as Watch[],[])??[];
+ const seasons=useLiveQuery(async()=>await db.table('seasons').toArray() as Season[],[])??[];
+ const platforms=useLiveQuery(()=>db.table('platforms').toArray(),[])??[];
+ const titles=entries.filter(e=>!e.deletedAt);
+ const active=route.split('?')[0], detail=active.startsWith('title/'), adding=active==='add';
+ const nav=detail?'library':active;
+ const current=detail?titles.find(t=>t.id===decodeURIComponent(active.slice(6))):undefined;
+ const episodesOf=(id:string)=>episodes.filter(e=>e.entryId===id);
+ const eventsOf=(id:string)=>events.filter(e=>e.entryId===id);
+ const nextOf=(id:string)=>getNextEpisode(episodesOf(id),eventsOf(id)) as Episode|null;
+ const navigate=(destination:string)=>{location.hash=destination;setRoute(destination);setError('');setNotice('');window.scrollTo({top:0});};
+ useEffect(()=>{const listener=()=>{setRoute(location.hash.slice(1)||'home');setError('');setNotice('');window.scrollTo(0,0)};window.addEventListener('hashchange',listener);return()=>window.removeEventListener('hashchange',listener)},[]);
+ useEffect(()=>{document.documentElement.dataset.theme=light?'light':'dark';localStorage.setItem('series-theme',light?'light':'dark')},[light]);
+ useEffect(()=>{localStorage.setItem('series-view',grid?'grid':'list')},[grid]);
+ useEffect(()=>{void registerOfflineWorker(a=>setUpdate(()=>a),setOffline)},[]);
+ useEffect(()=>{if(route==='library?search=1')searchRef.current?.focus()},[route]);
+ const act=async(fn:()=>Promise<any>,msg='')=>{if(locked.current)return;locked.current=true;setBusy(true);setError('');setNotice('');try{await fn();if(msg)setNotice(msg)}catch(e){setError(e instanceof Error?e.message:'Unable to save changes.')}finally{locked.current=false;setBusy(false)}};
+ const open=(id:string)=>navigate('title/'+encodeURIComponent(id));
+ const toggle=(id:string)=>setSelected(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);
+ const mark=(t:Title,next:Episode|null)=>act(()=>markWatched(db,t.id,next?.id??null),'Marked watched.');
+ const list=titles.filter(t=>(filter==='all'||t.status===filter)&&[t.title,t.platform,...(t.tags??[])].join(' ').toLowerCase().includes(query.toLowerCase()));
+ const watching=titles.filter(t=>t.status==='watching');
+ const [focusId,setFocusId]=useState('');const featured=watching.find(t=>t.id===focusId)??watching[0];
+ const titleRow=(t:Title)=>{const eps=episodesOf(t.id),ev=eventsOf(t.id);return <TitleCard key={t.id} title={t} grid={grid} selecting={selecting} selected={selected.includes(t.id)} episodes={eps} events={ev} onOpen={()=>selecting?toggle(t.id):open(t.id)} onSelect={()=>{setSelecting(true);toggle(t.id)}}/>};
+ return <div className="app"><Header light={light} setLight={setLight} navigate={navigate}/><main className="content">
+ {error&&<div className="message error" role="alert">{error}</div>}{notice&&<div className="message" role="status">{notice}</div>}
+ {adding?<AddTitle platforms={platforms.map(p=>p.name as string)} busy={busy} onCancel={()=>navigate('library')} onSave={input=>act(async()=>{const id=await addManualTitle(db,input);open(id)})}/>:detail?current?<Details key={current.id} title={current} seasons={seasons.filter(s=>s.entryId===current.id)} episodes={episodesOf(current.id)} events={eventsOf(current.id)} next={nextOf(current.id)} busy={busy} back={()=>navigate('library')} mark={()=>mark(current,nextOf(current.id))} rate={r=>act(()=>updateRating(db,current.id,r),'Rating saved.')} undo={id=>act(()=>undoLatestWatch(db,current.id,id),'Watch event undone.')}/>:<div className="panel"><p>Title not found.</p><button onClick={()=>navigate('library')}>Library</button></div>:active==='home'?<>
+ <div className="heading"><h1>Home</h1><button className="outline" onClick={()=>navigate('add')}><Icon name="plus"/>Add title</button></div>
+ <div className="heading secondary"><h2>Continue watching</h2><button className="link" onClick={()=>navigate('library')}>Library <Icon name="next"/></button></div>
+ {featured?<><div className="feature-strip">{watching.map(t=><button key={t.id} className={'feature '+(featured.id===t.id?'chosen':'')} onClick={()=>setFocusId(t.id)}><Art title={t}/><strong>{t.title}</strong><span>{nextOf(t.id)?epLabel(nextOf(t.id)!):t.type==='movie'?'Movie':t.legacyProgress?'Imported progress':'Caught up'}</span></button>)}</div>
+ {featured.type==='movie'||nextOf(featured.id)?<Primary disabled={busy} onClick={()=>mark(featured,nextOf(featured.id))}><Icon name="check"/>{featured.type==='movie'?'Mark watched':'Mark '+epLabel(nextOf(featured.id)!)+' watched'}</Primary>:<button className="wide" onClick={()=>open(featured.id)}>{featured.legacyProgress?'View imported progress':'Caught up · View details'} <Icon name="next"/></button>}</>:<div className="panel empty"><Icon name="film"/><h3>Nothing to continue yet</h3><button className="outline" onClick={()=>navigate('add')}>Add a title</button><button className="link" onClick={()=>navigate('more')}>Import your library</button></div>}
+ <div className="heading secondary"><h2>Upcoming releases</h2><button className="link" onClick={()=>navigate('calendar')}>Calendar <Icon name="next"/></button></div>
+ {titles.some(t=>t.nextReleaseDate&&Date.parse(t.nextReleaseDate)>=Date.now())?<div className="rows">{titles.filter(t=>t.nextReleaseDate&&Date.parse(t.nextReleaseDate)>=Date.now()).sort((a,b)=>a.nextReleaseDate!.localeCompare(b.nextReleaseDate!)).slice(0,4).map(t=><button className="row" key={t.id} onClick={()=>open(t.id)}><Art title={t} small/><strong>{t.title}</strong><span>{dateLabel(t.nextReleaseDate!)}</span></button>)}</div>:<div className="panel muted">No confirmed upcoming releases.</div>}
+ </>:active==='library'?<>
+ <div className="heading"><h1>Library</h1><button className="outline" onClick={()=>navigate('add')}><Icon name="plus"/>Add title</button></div>
+ <label className="search"><Icon name="search"/><input ref={searchRef} aria-label="Search library" placeholder="Search your library" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button className="icon-btn" aria-label="Clear search" onClick={()=>setQuery('')}><Icon name="close"/></button>}</label>
+ <div className="chips" aria-label="Status filters">{statuses.map(([key,label])=><button key={key} className={filter===key?'active':''} aria-pressed={filter===key} onClick={()=>setFilter(key)}>{label}</button>)}</div>
+ <div className="heading controls"><button className="outline" onClick={()=>{setSelecting(!selecting);setSelected([])}}><Icon name={selecting?'close':'list'}/>{selecting?'Cancel':'Select'}{selecting?' ('+selected.length+')':''}</button><div className="view-toggle"><button aria-label="List view" aria-pressed={!grid} className={!grid?'active':''} onClick={()=>setGrid(false)}><Icon name="list"/></button><button aria-label="Grid view" aria-pressed={grid} className={grid?'active':''} onClick={()=>setGrid(true)}><Icon name="grid"/></button></div></div>
+ {selecting&&selected.length>0&&<div className="panel"><label>Change selected titles to<select defaultValue="" onChange={e=>{const status=e.target.value;if(status&&window.confirm('Change status for '+selected.length+' selected title(s)?'))void act(async()=>{await db.transaction('rw',db.table('entries'),async()=>{for(const id of selected) await db.table('entries').update(id,{status,updatedAt:new Date().toISOString()})});setSelecting(false);setSelected([])},'Status updated.');e.target.value=''}}><option value="">Choose status</option>{statuses.slice(1).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label></div>}
+ <div className={grid?'poster-grid':'rows'}>{list.map(titleRow)}</div>{!list.length&&<div className="panel muted">No titles match your search.</div>}
+ </>:active==='calendar'?<Calendar titles={titles} open={open}/>:active==='insights'?<Insights titles={titles} events={events}/>:active==='more'?<MigrationPanel offline={offline} update={update}/>:<div className="panel">Page not found.</div>}
+ </main>{!adding&&<nav aria-label="Main navigation">{[['home','Home'],['library','Library'],['calendar','Calendar'],['insights','Insights'],['more','More']].map(([key,label])=><button key={key} className={nav===key?'current':''} aria-current={nav===key?'page':undefined} onClick={()=>navigate(key)}><Icon name={key}/><span>{label}</span></button>)}</nav>}</div>
 }
-function start() {
-  const el = document.getElementById('root');
-  if (el) createRoot(el).render(<App />);
+function TitleCard({title,grid,selecting,selected,episodes,events,onOpen,onSelect}:{title:Title;grid:boolean;selecting:boolean;selected:boolean;episodes:Episode[];events:Watch[];onOpen:()=>void;onSelect:()=>void}){
+ const timer=useRef<ReturnType<typeof setTimeout>|null>(null),held=useRef(false),start=useRef({x:0,y:0});
+ const cancel=()=>{if(timer.current)clearTimeout(timer.current);timer.current=null};
+ useEffect(()=>cancel,[]);
+ return <div className={'title-card '+(grid?'grid-card':'list-card')+(selected?' selected':'')}>
+ <button className="card-button" onPointerDown={e=>{held.current=false;start.current={x:e.clientX,y:e.clientY};if(!selecting&&e.pointerType!=='mouse')timer.current=setTimeout(()=>{held.current=true;onSelect()},550)}} onPointerMove={e=>{if(Math.abs(e.clientX-start.current.x)>8||Math.abs(e.clientY-start.current.y)>8)cancel()}} onPointerUp={cancel} onPointerCancel={cancel} onContextMenu={e=>{e.preventDefault();cancel();held.current=true;onSelect()}} onClick={()=>{if(!held.current)onOpen();held.current=false}}>
+ <Art title={title} small={!grid}/><div className="card-copy"><strong>{title.title}</strong><span className="status-pill">{statusName(title.status)}</span>{title.type==='series'?(episodes.length?<Progress watched={events.length} total={episodes.length}/>:<span className="muted">{title.legacyProgress?'Imported · S'+(title.legacyProgress.currentSeason??'—')+' E'+(title.legacyProgress.currentEpisode??'—'):'Episode counts unknown'}</span>):<span className="muted">Movie {title.rating!=null?'· '+formatRating(title.rating):''}</span>}</div>{!grid&&!selecting&&<Icon name="next"/>}</button>
+ {selecting&&<input type="checkbox" aria-label={'Select '+title.title} checked={selected} onChange={onOpen}/>}</div>
 }
-start();
+function Details({title,seasons,episodes,events,next,busy,back,mark,rate,undo}:{title:Title;seasons:Season[];episodes:Episode[];events:Watch[];next:Episode|null;busy:boolean;back:()=>void;mark:()=>void;rate:(r:number|null)=>void;undo:(id:string)=>void}){
+ const [tab,setTab]=useState('Episodes'),[season,setSeason]=useState(next?.seasonNumber??seasons[0]?.number??1),[rating,setRating]=useState(String(title.rating??'')),[ratingError,setRatingError]=useState('');
+ const history=[...events].sort((a,b)=>b.sequence-a.sequence),latest=latestWatch(events) as Watch|null;
+ const watched=new Set(events.map(e=>e.episodeId));
+ const saveRating=()=>{if(rating.trim()===''){setRatingError('');rate(null);return}const val=Number(rating);if(!Number.isFinite(val)||val<0||val>10){setRatingError('Enter a number from 0 to 10.');return}setRatingError('');rate(val)};
+ const ratingPanel=<section className="panel rating"><div className="heading"><h3>My rating</h3><strong data-testid="rating-display">{formatRating(title.rating)}</strong></div><div className="rating-edit"><label><span>Rating (0–10)</span><input type="number" inputMode="decimal" step="any" min="0" max="10" value={rating} onChange={e=>setRating(e.target.value)}/></label><button className="outline" disabled={busy} onClick={saveRating}>Save rating</button></div>{ratingError&&<p role="alert">{ratingError}</p>}</section>;
+ const historyPanel=<section className="history"><h2>Watch history</h2>{history.length?<div className="timeline">{history.map(event=><div className="history-row" key={event.id}><div className="history-dot"/><div><strong>{title.type==='series'?'S'+event.seasonNumber+' · E'+event.episodeNumber:'Movie watched'}</strong><span>{dateLabel(event.watchedAt)}</span></div>{latest?.id===event.id&&<button className="outline" disabled={busy} onClick={()=>undo(event.id)}>Undo</button>}</div>)}</div>:<div className="panel muted">No dated watch events yet.</div>}{title.legacyProgress&&<div className="panel muted">Earlier progress imported · dates unknown</div>}</section>;
+ return <><div className="heading"><button className="outline back" onClick={back}><Icon name="back"/>Library</button><span className="status-pill">{statusName(title.status)}</span></div>
+ {title.type==='movie'?<><div className="movie-hero"><Art title={title}/><div><h1>{title.title}</h1><p className="muted">{[title.platform,...(title.tags??[])].filter(Boolean).join(' · ')||'Movie'}</p></div></div>
+ {title.status!=='completed'?<Primary disabled={busy} onClick={mark}><Icon name="check"/>Mark watched</Primary>:<div className="panel success">✓ Watched</div>}{ratingPanel}<section className="panel"><h3>My notes</h3><p>{title.notes||'No notes'}</p></section><section className="panel"><h3>Platform</h3><p>{title.platform||'Not set'}</p></section>{historyPanel}</>:<>
+ <div className="series-hero"><Art title={title}/><div className="hero-copy"><h1>{title.title}</h1><p>{[...(title.tags??[]),seasons.length?seasons.length+' seasons':'Series'].join(' · ')}</p></div></div>
+ {episodes.length?<><div className="series-summary"><div className="ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43" className="ring-track"/><circle cx="50" cy="50" r="43" className="ring-fill" strokeDasharray={Math.min(1,events.length/episodes.length)*270+' 270'}/></svg><div><strong>{Math.round(events.length/episodes.length*100)}%</strong><span>{events.length}/{episodes.length}</span></div></div><div className="panel next-panel"><span>Next up</span><strong>{next?epLabel(next):'Caught up'}</strong><span>{next?'Confirmed released':'No confirmed unwatched release'}</span></div></div>
+ {next?<Primary disabled={busy} onClick={mark}><Icon name="check"/>Mark {epLabel(next)} watched</Primary>:null}</>:<div className="panel"><h3>Imported progress</h3><p>{title.legacyProgress?'Season '+(title.legacyProgress.currentSeason??'—')+' · Episode '+(title.legacyProgress.currentEpisode??'—'):'No episode structure'}</p><p className="muted">Season details and released episodes need confirmation before tracking.</p></div>}
+ <div className="segmented" role="tablist" aria-label="Series details">{['Episodes','Watch History','Info'].map(x=><button role="tab" aria-selected={tab===x} className={tab===x?'active':''} key={x} onClick={()=>setTab(x)}>{x}</button>)}</div>
+ {tab==='Episodes'?<><div className="chips">{seasons.map(s=><button className={s.number===season?'active':''} key={s.id} onClick={()=>setSeason(s.number)}>Season {s.number}</button>)}</div><div className="rows episode-rows">{episodes.filter(e=>e.seasonNumber===season).map(e=><div className="episode-row" key={e.id}><div className="episode-art"><Icon name="film"/></div><div><strong>{epLabel(e)}</strong><span>{watched.has(e.id)?'Watched':next?.id===e.id?'Next episode':e.released?'Released':e.airDate?dateLabel(e.airDate):'Release date unknown'}</span></div>{watched.has(e.id)&&<Icon name="check"/>}</div>)}</div>{!episodes.length&&<div className="panel muted">Individual episode records are not available.</div>}</>:tab==='Watch History'?historyPanel:<>{ratingPanel}<section className="panel"><h3>My notes</h3><p>{title.notes||'No notes'}</p><h3>Platform</h3><p>{title.platform||'Not set'}</p></section></>}
+ </>}</>
+}
+type Result={id:number;title:string;year:string|null;overview:string};type SeasonInput={count:string;released:string};
+function AddTitle({platforms,busy,onCancel,onSave}:{platforms:string[];busy:boolean;onCancel:()=>void;onSave:(value:any)=>void}){
+ const [type,setType]=useState<'movie'|'series'>('movie'),[mode,setMode]=useState('manual'),[title,setTitle]=useState(''),[status,setStatus]=useState('plan_to_watch'),[rating,setRating]=useState(''),[notes,setNotes]=useState(''),[platform,setPlatform]=useState(''),[seasonRows,setSeasonRows]=useState<SeasonInput[]>([{count:'',released:'0'}]),[q,setQ]=useState(''),[result,setResult]=useState<Result[]>([]),[metadataId,setMetadataId]=useState<number|null>(null),[searching,setSearching]=useState(false),[message,setMessage]=useState(''),[available,setAvailable]=useState<boolean|null>(null);
+ const searchEpoch=useRef(0);
+ useEffect(()=>{let cancelled=false;fetch('./api/metadata/search?check=1',{cache:'no-store'}).then(r=>r.json()).then(r=>{if(!cancelled)setAvailable(r.available===true)}).catch(()=>{if(!cancelled)setAvailable(false)});return()=>{cancelled=true}},[]);
+ const switchType=(v:'movie'|'series')=>{searchEpoch.current++;setSearching(false);setType(v);setResult([]);setMetadataId(null);setMessage('')};
+ const search=async()=>{if(q.trim().length<2)return;const epoch=++searchEpoch.current;setSearching(true);setMessage('');setResult([]);try{const p=new URLSearchParams({q:q.trim(),type});const r=await fetch('./api/metadata/search?'+p,{cache:'no-store'});const data=await r.json();if(epoch!==searchEpoch.current)return;if(!r.ok)throw Error(data.error||'Search unavailable');setResult(Array.isArray(data.results)?data.results:[]);if(!data.results?.length)setMessage('No matching titles. Try another search.')}catch(e){if(epoch===searchEpoch.current)setMessage(e instanceof Error?e.message:'Search unavailable')}finally{if(epoch===searchEpoch.current)setSearching(false)}};
+ const addSeason=()=>{if(seasonRows.length<100)setSeasonRows(old=>[...old,{count:'',released:'0'}])};
+ return <><div className="heading"><h1>Add title</h1><button className="round" aria-label="Close add title" onClick={onCancel}><Icon name="close"/></button></div>
+ <div className="segmented">{(['movie','series'] as const).map(t=><button key={t} aria-pressed={type===t} className={type===t?'active':''} onClick={()=>switchType(t)}>{t==='movie'?'Movie':'Series'}</button>)}</div>
+ <div className="segmented subtle">{[['online','Search online'],['manual','Enter manually']].map(([k,v])=><button key={k} className={mode===k?'active':''} onClick={()=>setMode(k)}>{v}</button>)}</div>
+ {mode==='online'&&<section className="panel online"><h2>Online search</h2>{available!==true?<p className="muted">{available===null?'Checking search availability…':'Online search is not configured or offline. Enter manually instead.'}</p>:<><label>Find a title<input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search TMDB" maxLength={120}/></label><Primary onClick={search} disabled={searching||q.trim().length<2}>{searching?'Searching…':'Search'}</Primary><p className="muted">This product uses the TMDB API but is not endorsed or certified by TMDB.</p></>}{message&&<p role="status">{message}</p>}{result.map(r=><button className="row search-result" key={r.id} onClick={()=>{setTitle(r.title);setMetadataId(r.id);setMode('manual');setMessage('')}}><Icon name="film"/><strong>{r.title}</strong><span>{r.year??'Year unknown'}</span><Icon name="next"/></button>)}</section>}
+ <form className="title-form" onSubmit={e=>{e.preventDefault();onSave({type,title,status,platform,notes,rating:rating.trim()?Number(rating):null,metadataId,seasons:seasonRows.map(s=>({count:Number(s.count),released:Number(s.released)}))})}}>
+ <div className="form-art"><Icon name="film"/><span>No artwork</span></div>
+ <label>Title<input required maxLength={300} placeholder={type==='movie'?'Movie title':'Series title'} value={title} onChange={e=>{setTitle(e.target.value);setMetadataId(null)}}/></label>
+ <div className="form-pair"><label>Status<select value={status} onChange={e=>setStatus(e.target.value)}>{statuses.slice(1).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Rating (0–10)<input type="number" step="any" min="0" max="10" inputMode="decimal" placeholder="Optional" value={rating} onChange={e=>setRating(e.target.value)}/></label></div>
+ {type==='series'&&<section className="season-builder"><div className="heading"><h2>Seasons &amp; episodes</h2><span className="status-pill">{seasonRows.length} {seasonRows.length===1?'season':'seasons'}</span></div>
+ <p className="muted">Enter each season's episode count. Leave released at 0 if unknown.</p>
+ {seasonRows.map((s,i)=><div className="season-editor panel" key={i}><div className="heading"><h3>Season {i+1}</h3>{seasonRows.length>1&&i===seasonRows.length-1&&<button type="button" className="outline" onClick={()=>setSeasonRows(old=>old.slice(0,-1))}>Remove</button>}</div><div className="form-pair"><label>Total episodes<input required type="number" inputMode="numeric" min="1" max="500" step="1" value={s.count} onChange={e=>setSeasonRows(old=>old.map((v,idx)=>idx===i?{...v,count:e.target.value}:v))}/></label><label>Released<input required type="number" inputMode="numeric" min="0" max={s.count||500} step="1" value={s.released} onChange={e=>setSeasonRows(old=>old.map((v,idx)=>idx===i?{...v,released:e.target.value}:v))}/></label></div></div>)}
+ <button type="button" className="outline wide" disabled={seasonRows.length>=100} onClick={addSeason}><Icon name="plus"/>Add season</button></section>}
+ <label>Platform<input list="platforms" placeholder="Optional" value={platform} onChange={e=>setPlatform(e.target.value)}/><datalist id="platforms">{platforms.map((p,i)=><option key={i} value={p}/>)}</datalist></label>
+ <label>Notes<textarea rows={3} placeholder="Optional" value={notes} onChange={e=>setNotes(e.target.value)}/></label>
+ <button type="submit" className="primary" disabled={busy}>Save title</button></form></>
+}
+function Calendar({titles,open}:{titles:Title[];open:(id:string)=>void}){const dated=titles.filter(t=>t.nextReleaseDate).sort((a,b)=>a.nextReleaseDate!.localeCompare(b.nextReleaseDate!));return <><h1>Calendar</h1><h2>Confirmed release dates</h2><div className="rows">{dated.map(t=><button className="row" key={t.id} onClick={()=>open(t.id)}><Art title={t} small/><strong>{t.title}</strong><span>{dateLabel(t.nextReleaseDate!)}</span></button>)}</div>{!dated.length&&<div className="panel muted">No confirmed release dates.</div>}<h2>Date not announced</h2><div className="rows">{titles.filter(t=>!t.nextReleaseDate&&t.status==='watching').map(t=><button className="row" key={t.id} onClick={()=>open(t.id)}><Art title={t} small/><strong>{t.title}</strong><span>Unknown</span></button>)}</div></>}
+function Insights({titles,events}:{titles:Title[];events:Watch[]}){const movies=events.filter(e=>!e.episodeId).length;return <><h1>Insights</h1><div className="metric-grid"><div className="panel"><span>Movies watched</span><strong>{movies}</strong></div><div className="panel"><span>Episodes watched</span><strong>{events.length-movies}</strong></div><div className="panel"><span>Library titles</span><strong>{titles.length}</strong></div><div className="panel"><span>Personal ratings</span><strong>{titles.filter(t=>t.rating!=null).length}</strong></div></div><h2>Viewing activity</h2><div className="panel muted">Only confirmed watch events are counted. Imported earlier progress has no verified viewing dates.</div></>}
+createRoot(document.getElementById('root')!).render(<App/>);

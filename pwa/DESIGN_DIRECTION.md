@@ -1,6 +1,6 @@
 # SeriesTracker 2.0 — Midnight Aurora (design decision)
 
-The owner selected concept C, Midnight Aurora, with the refinements below. Approval applies to the visual direction. Final implementation of the refined screens remains paused for mockup review.
+The owner selected concept C, Midnight Aurora, with the refinements below. Approval applies to the visual direction. The owner approved the refined screens and requested five corrections before expanding implementation.
 
 ## Visual system
 
@@ -32,4 +32,12 @@ The owner selected concept C, Midnight Aurora, with the refinements below. Appro
 
 ## Review gates
 
-The revised dark/light boards are concepts, not functional UI. Dummy titles and numbers are illustrative. Owner review of the revised boards is required before UI implementation. Foundation data migration runs separately, and no production deployment is authorized.
+The revised dark/light boards are concepts, not functional UI. Dummy titles and numbers are illustrative. The owner approved the revised boards. Initial working screens remain a development preview pending phone-size acceptance. Foundation data migration runs separately, and no production deployment is authorized.
+
+## Pre-build acceptance corrections
+
+- Ratings display the exact numeric 0–10 score (including decimals and 0); blank means not rated. No five-star conversion.
+- Manual series entry includes a variable episode count and an explicitly confirmed released-episode count for every season. Missing dates remain unknown.
+- Online title search uses a same-origin Cloudflare Pages Function, with a TMDB read token as an encrypted runtime secret. The request is explicit, never automatic on private library contents. Test with a mock upstream; do not enable publicly until attribution and edge abuse controls are in place.
+- Undo appears only for the latest dated event for a title and is guarded transactionally. Legacy progress remains a summary.
+- Phone baseline: 16–17px primary row titles, 14px secondary episode and grid text, ≥44px buttons, no horizontal page overflow. Test both themes at 360px and check 320/390/768/1280 widths.

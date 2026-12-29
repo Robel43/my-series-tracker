@@ -14,7 +14,7 @@ function buildOfflineWorker() {
         return readdirSync(folder, { withFileTypes: true }).flatMap(e =>
           e.isDirectory() ? list(resolve(folder, e.name)) : [resolve(folder, e.name)]);
       }
-      const assets = list(dir).filter(f => !/[/\\](sw\.js|_headers)$/.test(f)).sort();
+      const assets = list(dir).filter(f => !/[/\\](sw\.js|_headers|_routes\.json)$/.test(f)).sort();
       const hash = createHash('sha256');
       // Include worker source to change the cache key when worker logic changes.
       const template = readFileSync(resolve('worker-template.js'), 'utf8');

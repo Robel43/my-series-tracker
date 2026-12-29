@@ -1,0 +1,78 @@
+import {test,expect} from '@playwright/test';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+const mime:Record<string,string>={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
+test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, search and grid',async({page},info)=>{
+ const root=resolve('dist');const server=createServer(async(req,res)=>{
+  const path=new URL(req.url!,'http://localhost').pathname;
+  if(path==='/api/metadata/search'){res.writeHead(200,{'Content-Type':'application/json'});res.end('{"available":false}');return}
+  const f=resolve(root,'.'+(path==='/'?'/index.html':path));if(!f.startsWith(root+sep)){res.writeHead(403);res.end();return}
+  try{res.writeHead(200,{'Content-Type':mime[extname(f)]??'application/octet-stream'});res.end(await readFile(f))}catch{res.end()}
+ });
+ await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));
+ const a=server.address();if(!a||typeof a==='string')throw Error('No server');
+ const origin='http://127.0.0.1:'+a.port;
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ try{
+ await page.setViewportSize({width:360,height:800});
+ await page.goto(origin);
+ await page.getByRole('button',{name:'Add title',exact:true}).first().click();
+ await page.getByRole('button',{name:'Series',exact:true}).click();
+ await page.getByLabel('Title',{exact:true}).fill('Beyond the Horizon — extended title');
+ await page.getByLabel('Status',{exact:true}).selectOption('watching');
+ await page.getByLabel('Rating (0–10)').fill('8.75');
+ await page.getByLabel('Total episodes').first().fill('3');
+ await page.getByLabel('Released',{exact:true}).first().fill('3');
+ await page.getByRole('button',{name:'Add season'}).click();
+ await page.getByLabel('Total episodes').nth(1).fill('7');
+ await page.getByLabel('Released',{exact:true}).nth(1).fill('1');
+ await page.screenshot({path:info.outputPath('series-form-dark.png'),fullPage:true});
+ await page.getByRole('button',{name:'Save title'}).click();
+ await expect(page.getByRole('heading',{name:'Beyond the Horizon — extended title'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Mark S1 · E1 watched'})).toBeVisible();
+ await page.screenshot({path:info.outputPath('series-details-dark.png'),fullPage:true});
+ await page.getByRole('button',{name:'Mark S1 · E1 watched'}).click();
+ await page.getByRole('button',{name:'Mark S1 · E2 watched'}).click();
+ await page.getByRole('tab',{name:'Watch History'}).click();
+ await expect(page.getByRole('button',{name:'Undo',exact:true})).toHaveCount(1);
+ await expect(page.locator('.history-row').first()).toContainText('S1 · E2');
+ await page.screenshot({path:info.outputPath('history-dark.png'),fullPage:true});
+ await page.getByRole('button',{name:'Undo',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Mark S1 · E2 watched'})).toBeVisible();
+ await page.getByRole('tab',{name:'Info'}).click();
+ await expect(page.getByTestId('rating-display')).toHaveText('8.75/10');
+ await page.getByRole('button',{name:'Light mode'}).click();
+ await page.getByRole('tab',{name:'Episodes'}).click();
+ await page.screenshot({path:info.outputPath('series-details-light.png'),fullPage:true});
+ let sizes=await page.locator('.episode-row strong, .episode-row span').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
+ expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
+ await page.getByRole('navigation').getByRole('button',{name:'Library'}).click();
+ await page.getByRole('button',{name:'Grid view'}).click();
+ await expect(page.getByRole('checkbox')).toHaveCount(0);
+ await page.getByRole('button',{name:'Select',exact:true}).click();
+ await expect(page.getByRole('checkbox')).toHaveCount(1);
+ await page.getByRole('button',{name:/Cancel/}).click();
+ await page.getByRole('button',{name:'Add title',exact:true}).click();
+ await page.getByRole('button',{name:'Search online'}).click();
+ await expect(page.getByText('Online search is not configured or offline. Enter manually instead.')).toBeVisible();
+ await page.getByRole('button',{name:'Enter manually'}).click();
+ await page.getByLabel('Title',{exact:true}).fill('Silent City');
+ await page.getByLabel('Rating (0–10)').fill('9.25');
+ await page.getByRole('button',{name:'Save title'}).click();
+ await expect(page.getByTestId('rating-display')).toHaveText('9.25/10');
+ await expect(page.getByRole('tab')).toHaveCount(0);
+ await page.screenshot({path:info.outputPath('movie-details-light.png'),fullPage:true});
+ await page.getByRole('navigation').getByRole('button',{name:'Library'}).click();
+ await expect(page.getByRole('button',{name:'All',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.screenshot({path:info.outputPath('grid-light.png'),fullPage:true});
+ await page.getByLabel('Search library',{exact:true}).fill('Silent');
+ await expect(page.locator('.title-card')).toHaveCount(1);
+ await page.getByLabel('Search library',{exact:true}).fill('');
+ for(const width of [320,360,390,768,1280]){
+   await page.setViewportSize({width,height:844});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ }
+ expect(errors).toEqual([]);
+ }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()))}
+});

@@ -4,7 +4,7 @@ export default defineConfig({
   reporter: 'line', timeout: 90000,
   use:{serviceWorkers:'allow'},
   projects:[
-    {name:'chromium',use:{...devices['Desktop Chrome'],viewport:{width:390,height:844}}},
+    {name:'chromium',use:{...devices['Desktop Chrome'],viewport:{width:390,height:844},...(process.env.SYSTEM_CHROMIUM?{launchOptions:{executablePath:process.env.SYSTEM_CHROMIUM}}:{})}},
     {name:'firefox',use:{...devices['Desktop Firefox']}},
     {name:'webkit',use:{...devices['Desktop Safari'],viewport:{width:390,height:844}}}
   ]

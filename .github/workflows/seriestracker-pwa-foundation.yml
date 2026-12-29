@@ -1,13 +1,13 @@
 name: SeriesTracker PWA foundation (no deployment)
 on:
   push:
-    branches: ['pwa/phase-1-foundation']
+    branches: ['pwa/phase-1-foundation', 'pwa/midnight-aurora-preview']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/pwa/phase-1-foundation'
+    if: github.ref == 'refs/heads/pwa/phase-1-foundation' || github.ref == 'refs/heads/pwa/midnight-aurora-preview'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -28,3 +28,10 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:browser -- --project=${{ matrix.browser }}
+      - name: Upload synthetic mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurora-${{ matrix.browser }}-screens
+          path: pwa/test-results/**/*.png
+          if-no-files-found: ignore

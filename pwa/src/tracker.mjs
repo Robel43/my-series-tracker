@@ -1,0 +1,81 @@
+// Explicit local tracking. Imported summary counters are never used to invent dated views.
+const types = new Set(['movie', 'series']);
+const statuses = new Set(['plan_to_watch', 'watching', 'completed', 'dropped', 'on_hold']);
+const int = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+export function formatRating(rating) {
+  return typeof rating === 'number' && Number.isFinite(rating) && rating >= 0 && rating <= 10 ? String(rating) + '/10' : 'Not rated';
+}
+export function validateManual(input) {
+  if (!types.has(input.type) || typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 300) throw Error('Enter a valid title.');
+  if (!statuses.has(input.status)) throw Error('Choose a valid status.');
+  if (input.rating != null && (typeof input.rating !== 'number' || !Number.isFinite(input.rating) || input.rating < 0 || input.rating > 10)) throw Error('Rating must be between 0 and 10.');
+  if (input.type === 'series') {
+    if (!Array.isArray(input.seasons) || !int(input.seasons.length, 1, 100)) throw Error('Enter between 1 and 100 seasons.');
+    let count = 0;
+    for (const season of input.seasons) {
+      if (!int(season.count, 1, 500) || !int(season.released, 0, season.count)) throw Error('Each season needs an episode count (1–500) and a released count from 0 to the total.');
+      count += season.count;
+    }
+    if (count > 5000) throw Error('Enter at most 5,000 episodes at a time.');
+  }
+}
+export function getNextEpisode(episodes, events, now = Date.now()) {
+  const done = new Set(events.map(e => e.episodeId));
+  return [...episodes].sort((a,b) => a.seasonNumber-b.seasonNumber || a.number-b.number).find(e => !done.has(e.id) && (e.released === true || (e.airDate && Number.isFinite(Date.parse(e.airDate)) && Date.parse(e.airDate) <= now))) || null;
+}
+export function latestWatch(events) {
+  return [...events].sort((a,b) => (b.sequence ?? 0)-(a.sequence ?? 0) || b.watchedAt.localeCompare(a.watchedAt) || b.id.localeCompare(a.id))[0] || null;
+}
+export async function addManualTitle(db, input) {
+  validateManual(input);
+  const now = new Date().toISOString(), id = crypto.randomUUID();
+  const entry = {id, title:input.title.trim(), type:input.type, status:input.status, rating:input.rating ?? null, platform:input.platform?.trim() ?? '', notes:input.notes?.trim() ?? '', tags:[], collectionIds:[], dateAdded:now, updatedAt:now, progressOrigin:'explicit-tracking', ...(input.metadataId ? {metadataId:input.metadataId,metadataProvider:'tmdb'} : {})};
+  const seasons = [], episodes = [];
+  if (entry.type === 'series') input.seasons.forEach((s,i) => {
+    const seasonId = crypto.randomUUID(), number = i+1;
+    seasons.push({id:seasonId, entryId:id, number, episodeCount:s.count});
+    for(let n=1;n<=s.count;n++) episodes.push({id:crypto.randomUUID(),entryId:id,seasonId,seasonNumber:number,number:n,released:n<=s.released,airDate:null});
+  });
+  await db.transaction('rw',db.table('entries'),db.table('seasons'),db.table('episodes'),async()=>{
+    await db.table('entries').add(entry);
+    await db.table('seasons').bulkAdd(seasons);
+    await db.table('episodes').bulkAdd(episodes);
+  });
+  return id;
+}
+export async function updateRating(db, id, rating) {
+  if (rating !== null && (typeof rating !== 'number' || !Number.isFinite(rating) || rating < 0 || rating > 10)) throw Error('Rating must be between 0 and 10.');
+  await db.table('entries').update(id,{rating});
+}
+/** @param {any} db @param {string} id @param {string|null} expectedEpisodeId */
+export async function markWatched(db, id, expectedEpisodeId = null) {
+  return db.transaction('rw',db.table('entries'),db.table('episodes'),db.table('viewingEvents'),async()=>{
+    const entry = await db.table('entries').get(id);
+    if (!entry || entry.deletedAt) throw Error('Title not found.');
+    const events = await db.table('viewingEvents').where('entryId').equals(id).toArray();
+    let episode = null;
+    if (entry.type==='series') {
+      const episodes = await db.table('episodes').where('entryId').equals(id).toArray();
+      episode = getNextEpisode(episodes, events);
+      if (!episode || episode.id !== expectedEpisodeId) throw Error('The next episode changed or is not confirmed released. Refresh and try again.');
+    } else if (entry.status==='completed' || events.length) throw Error('This movie is already marked watched.');
+    const now = new Date().toISOString();
+    const sequence = (latestWatch(events)?.sequence ?? 0)+1;
+    const event = {id:crypto.randomUUID(), entryId:id, episodeId:episode?.id ?? null, seasonNumber:episode?.seasonNumber ?? null, episodeNumber:episode?.number ?? null, watchedAt:now, sequence, previousStatus:entry.status, previousCompletedAt:entry.completedAt ?? null};
+    await db.table('viewingEvents').add(event);
+    await db.table('entries').update(id,{status:entry.type==='movie'?'completed':'watching',completedAt:entry.type==='movie'?now:entry.completedAt??null,updatedAt:now});
+    return event.id;
+  });
+}
+export async function undoLatestWatch(db, id, eventId) {
+  return db.transaction('rw',db.table('entries'),db.table('viewingEvents'),async()=>{
+    const latest = latestWatch(await db.table('viewingEvents').where('entryId').equals(id).toArray());
+    if (!latest || latest.id!==eventId) throw Error('Only the latest watch event can be undone.');
+    const entry = await db.table('entries').get(id);
+    if (!entry || entry.deletedAt) throw Error('Title not found.');
+    await db.table('viewingEvents').delete(eventId);
+    const expectedStatus=entry.type==='movie'?'completed':'watching';
+    const restoreStatus=entry.status===expectedStatus;
+    await db.table('entries').update(id,{...(restoreStatus?{status:latest.previousStatus,completedAt:latest.previousCompletedAt}:{}),updatedAt:new Date().toISOString()});
+  });
+}

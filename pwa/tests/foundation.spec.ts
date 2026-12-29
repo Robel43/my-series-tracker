@@ -27,7 +27,7 @@ test('preview, explicitly import, reject duplicate and conflicting imports, then
   try{
 
   const pageErrors:string[]=[];page.on('pageerror',e=>pageErrors.push(e.message));
-  await page.goto(origin+'/');
+  await page.goto(origin+'/#more');
   await expect(page.getByTestId('entry-count')).toHaveText('0 titles stored');
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:45000});
   const input=page.locator('#backup-file');
@@ -53,7 +53,7 @@ test('preview, explicitly import, reject duplicate and conflicting imports, then
   expect(serialized).toBe(source);
   // Service worker supplies the verified shell and its assets with network disabled.
   disconnected=true;
-  await page.goto(origin+'/?offline-test=1',{waitUntil:'domcontentloaded'});
+  await page.goto(origin+'/?offline-test=1#more',{waitUntil:'domcontentloaded'});
   await expect(page.getByTestId('entry-count')).toHaveText('1 titles stored');
   disconnected=false;
   nextRevision=true;
