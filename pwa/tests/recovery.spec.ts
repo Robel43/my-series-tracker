@@ -51,7 +51,30 @@ test('Cloudflare redirect recovery: repair an already installed, broken worker w
     // Publish a fixed worker. An explicit browser update check models what
     // a browser does on subsequent launch; no in-app approval is needed.
     fixedDeploy=true;
-    await page.evaluate(async()=>{const registration=await navigator.serviceWorker.getRegistration();if(!registration)throw Error('No registration');await registration.update()});
+    // Cache creation/deletion occurs during activation and is not, by
+    // itself, proof that the new worker controls the old client yet.
+    await page.evaluate(async()=>{
+      const registration=await navigator.serviceWorker.getRegistration();
+      if(!registration)throw Error('No registration');
+      const original=navigator.serviceWorker.controller;
+      const controlled=new Promise<void>((resolve,reject)=>{
+        const timer=setTimeout(()=>reject(Error('Updated worker did not take control')),30000);
+        const check=()=>{
+          if(navigator.serviceWorker.controller && navigator.serviceWorker.controller!==original){
+            clearTimeout(timer);
+            navigator.serviceWorker.removeEventListener('controllerchange',check);
+            resolve();
+          }
+        };
+        navigator.serviceWorker.addEventListener('controllerchange',check);
+      });
+      await registration.update();
+      await controlled;
+    });
+    await page.waitForFunction(async()=>{
+      const registration=await navigator.serviceWorker.getRegistration();
+      return registration?.active?.state==='activated' && navigator.serviceWorker.controller?.state==='activated';
+    },{},{timeout:45000});
     await page.waitForFunction(async()=>{
       const names=await caches.keys();
       const fixedName=names.find(n=>n.startsWith('seriestracker-pwa:')&&!n.includes('legacy-cloudflare-redirect-test'));
@@ -59,17 +82,20 @@ test('Cloudflare redirect recovery: repair an already installed, broken worker w
       const shell=await (await caches.open(fixedName)).match(new URL('/',location.origin));
       return !!shell?.ok&&!shell.redirected;
     },{},{timeout:45000});
-    // A fresh launch and reload now work, with the original record intact.
-    await launch.goto(origin+'/#more');
-    await expect(launch.getByTestId('entry-count')).toHaveText('1 titles stored');
-    await launch.reload();
-    await expect(launch.getByTestId('entry-count')).toHaveText('1 titles stored');
+    // Close the error page, just as on a phone. Reopen from the same profile,
+    // not a fresh profile: existing local data must remain available.
+    await launch.close();
+    const recovered=await context.newPage();
+    await recovered.goto(origin+'/#more');
+    await expect(recovered.getByTestId('entry-count')).toHaveText('1 titles stored');
+    await recovered.reload();
+    await expect(recovered.getByTestId('entry-count')).toHaveText('1 titles stored');
     // Database and exact source remain unchanged, unlike clearing site data.
-    const original=await launch.evaluate(()=>new Promise<string>((resolve,reject)=>{
+    const original=await recovered.evaluate(()=>new Promise<string>((resolve,reject)=>{
       const r=indexedDB.open('SeriesTrackerPWA');r.onerror=()=>reject(r.error);
       r.onsuccess=()=>{const db=r.result;const q=db.transaction('migrations').objectStore('migrations').getAll();q.onsuccess=()=>{resolve(q.result[0].originalText);db.close()};q.onerror=()=>reject(q.error)};
     }));
     expect(original).toBe(backup);
-    await launch.close();
+    await recovered.close();
   }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}
 });
