@@ -12,6 +12,8 @@ test('preview, explicitly import, reject duplicate and conflicting imports, then
   const server=createServer(async (req,res)=>{
     if(disconnected){req.socket.destroy();return;}
     const pathname=new URL(req.url!,'http://localhost').pathname;
+    // Match Cloudflare Pages' production HTML canonicalization.
+    if(pathname==='/index.html'){res.writeHead(308,{Location:'/','Cache-Control':'no-store'});res.end();return;}
     const f=resolve(root,'.'+(pathname==='/'?'/index.html':pathname));
     if(!f.startsWith(root+sep)){res.writeHead(403);res.end();return;}
     try{
@@ -30,6 +32,10 @@ test('preview, explicitly import, reject duplicate and conflicting imports, then
   await page.goto(origin+'/#more');
   await expect(page.getByTestId('entry-count')).toHaveText('0 titles stored');
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:45000});
+  const cachedShell=await page.evaluate(async()=>{const name=(await caches.keys()).find(k=>k.startsWith('seriestracker-pwa:'));const c=await caches.open(name!);const r=await c.match(new URL('./',location.origin));return {ok:r?.ok,redirected:r?.redirected,legacy:!!(await c.match(new URL('/index.html',location.origin)))}});
+  expect(cachedShell).toEqual({ok:true,redirected:false,legacy:false});
+  await page.reload();
+  await expect(page.getByTestId('entry-count')).toHaveText('0 titles stored');
   const input=page.locator('#backup-file');
   const pick=async(text:string)=>input.setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(text)});
   await pick('{');await expect(page.getByRole('alert')).toContainText('Invalid backup');

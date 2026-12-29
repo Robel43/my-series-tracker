@@ -43,7 +43,7 @@ Legacy series summary counts remain intact and separate from real watch events; 
 
 ## Offline and releases
 
-The generated service worker precaches content-hashed assets and installs atomically; updates wait for explicit action or all clients closing. Activation only removes old SeriesTracker app caches, never IndexedDB. No automatic sync, native widgets, background notifications, or streaming playback. The service worker does not cache API responses.
+The generated service worker precaches content-hashed assets and installs atomically; healthy updates wait for explicit action or all clients closing. On Cloudflare Pages the cached navigation shell is fetched from the canonical root (not the redirected /index.html). A new, fully verified worker automatically activates only when it detects a redirected legacy shell that can prevent the update UI from loading. This repairs the app cache without touching IndexedDB. Activation only removes old SeriesTracker app caches, never IndexedDB. No automatic sync, native widgets, background notifications, or streaming playback. The service worker does not cache API responses.
 
 ## Acceptance
 
