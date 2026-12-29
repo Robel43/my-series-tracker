@@ -39,11 +39,11 @@ Vite produces content-hashed JS/CSS assets. The generated service worker precach
 
 ## Phase 2 — design decision
 
-Three distinct Home, Library and Details visual concepts (light and dark) are supplied separately for approval: A Velvet Cinema, B Film Journal, C Midnight Aurora. No concept styling is applied in this branch. The approved UI will be implemented separately after the owner selects or combines concepts. Sample art and titles in the mockups are fictional, not personal library contents.
+Owner selected **C — Midnight Aurora**, with refinements to the next-episode action, Add, selection mode, All filter, alternate poster grid, movie Details, Watch History and missing-metadata fallbacks. See [design direction](DESIGN_DIRECTION.md). Refined Home, Library, Details, Calendar, Insights and Add mockup boards are supplied separately for review. No concept styling is applied in this branch. Sample art and titles in the mockups are fictional, not personal library contents.
 
 ## Test scope
 
 - Local unit suite: synthetic v4/v5 import, exact source retention, collection linkage, validation, transaction isolation, repeat-import safety and native store separation.
-- Browser matrix: isolated temporary local origin, explicit preview/cancel/import, database content check, conflicting import rejection, offline reload, waiting-worker update and persistence.
+- Browser matrix **PASS**: [GitHub Actions run 52515393915](https://github.com/Robel43/my-series-tracker/actions/runs/52515393915), Chromium, Firefox and WebKit. Isolated temporary local origin, explicit preview/cancel/import, database content check, conflicting import rejection, offline reload, waiting-worker update and persistence. All eight unit tests and builds passed in every job.
 - A private rehearsal against the owner-supplied backup was performed outside version control; all source entry/platform fields and original bytes matched. Only synthetic fixtures are committed or used in remote testing.
 - No real Android/iOS installation or production deployment is part of this phase.
