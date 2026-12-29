@@ -34,6 +34,8 @@ test('preview, explicitly import, reject duplicate and conflicting imports, then
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:45000});
   const cachedShell=await page.evaluate(async()=>{const name=(await caches.keys()).find(k=>k.startsWith('seriestracker-pwa:'));const c=await caches.open(name!);const r=await c.match(new URL('./',location.origin));return {ok:r?.ok,redirected:r?.redirected,legacy:!!(await c.match(new URL('/index.html',location.origin)))}});
   expect(cachedShell).toEqual({ok:true,redirected:false,legacy:false});
+  const cachedBrand=await page.evaluate(async()=>{const name=(await caches.keys()).find(k=>k.startsWith('seriestracker-pwa:'));const cache=await caches.open(name!);const manifest=await (await cache.match(new URL('/manifest.webmanifest',location.origin)))!.json();return Promise.all(manifest.icons.map(async(icon:{src:string})=>{const r=await cache.match(new URL(icon.src,location.origin));return !!r?.ok&&r.headers.get('content-type')?.includes('image/png')}));});
+  expect(cachedBrand).toEqual([true,true,true]);
   await page.reload();
   await expect(page.getByTestId('entry-count')).toHaveText('0 titles stored');
   const input=page.locator('#backup-file');
@@ -61,6 +63,7 @@ test('preview, explicitly import, reject duplicate and conflicting imports, then
   disconnected=true;
   await page.goto(origin+'/?offline-test=1#more',{waitUntil:'domcontentloaded'});
   await expect(page.getByTestId('entry-count')).toHaveText('1 titles stored');
+  await expect.poll(()=>page.locator('.brand img').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===192)).toBe(true);
   disconnected=false;
   nextRevision=true;
   await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();if(!r)throw Error('No worker registration');await r.update();});

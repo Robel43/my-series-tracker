@@ -17,6 +17,13 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  try{
  await page.setViewportSize({width:360,height:800});
  await page.goto(origin);
+ const assertBrand=async()=>{
+  await expect(page.locator(".brand img")).toBeVisible();
+  await expect.poll(()=>page.locator(".brand img").evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth===192)).toBe(true);
+  expect(await page.locator(".brand").evaluate(el=>el.getBoundingClientRect().right<=document.querySelector(".top-actions")!.getBoundingClientRect().left)).toBe(true);
+ };
+ await assertBrand();
+ await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content","#07151d");
  await page.getByRole('button',{name:'Add title',exact:true}).first().click();
  await page.getByRole('button',{name:'Series',exact:true}).click();
  await page.getByLabel('Title',{exact:true}).fill('Beyond the Horizon — extended title');
@@ -50,6 +57,8 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await page.getByRole('tab',{name:'Info'}).click();
  await expect(page.getByTestId('rating-display')).toHaveText('8.75/10');
  await page.getByRole('button',{name:'Light mode'}).click();
+ await assertBrand();
+ await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#f0f9fa');
  await page.getByRole('tab',{name:'Episodes'}).click();
  await expect(page.getByRole('tab',{name:'Episodes'})).toHaveAttribute('aria-selected','true');
  await page.evaluate(()=>window.scrollTo(0,0));
@@ -84,6 +93,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  for(const width of [320,360,390,768,1280]){
    await page.setViewportSize({width,height:844});
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+   await assertBrand();
  }
  expect(errors).toEqual([]);
  }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()))}

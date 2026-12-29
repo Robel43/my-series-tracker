@@ -1,15 +1,16 @@
 {
-  "name":"SeriesTracker Foundation",
+  "name":"SeriesTracker",
   "short_name":"SeriesTracker",
-  "description":"Private offline series tracker",
+  "description":"Private offline movie and TV series tracker",
   "id":"./",
   "start_url":"./",
   "scope":"./",
   "display":"standalone",
-  "background_color":"#f5f5f5",
-  "theme_color":"#f5f5f5",
+  "background_color":"#07151d",
+  "theme_color":"#07151d",
   "icons":[
-    {"src":"./icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
-    {"src":"./icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+    {"src":"./seriestracker-pink-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./seriestracker-pink-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"./seriestracker-pink-maskable-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
   ]
 }

@@ -41,6 +41,10 @@ Keep the original APK and a separate copy of the legacy JSON. From More → Back
 
 Legacy series summary counts remain intact and separate from real watch events; configuring individual episodes and reconciling imported counters is still to be implemented. A legacy series has no fabricated Next Episode action. Full-snapshot restore/merge, editing collections, richer metadata and production-grade backup recovery are later tasks. Export original backup and PWA snapshot independently. Never clear site data as an update procedure.
 
+## Branding
+
+The approved hot-pink filmstrip mark is used in the app header, favicon and install manifest. Standard PNG icons retain their transparent background; the maskable and Apple touch icon use the existing Midnight Aurora dark background with protective padding for launcher masks. The old icon URLs remain valid as compatibility aliases. The manifest ID, start URL, scope and IndexedDB are unchanged. App-store or launcher icon refresh timing is controlled by the browser/OS. Do not uninstall the PWA or clear storage just to refresh the icon.
+
 ## Offline and releases
 
 The generated service worker precaches content-hashed assets and installs atomically; healthy updates wait for explicit action or all clients closing. On Cloudflare Pages the cached navigation shell is fetched from the canonical root (not the redirected /index.html). A new, fully verified worker automatically activates only when it detects a redirected legacy shell that can prevent the update UI from loading. This repairs the app cache without touching IndexedDB. Activation only removes old SeriesTracker app caches, never IndexedDB. No automatic sync, native widgets, background notifications, or streaming playback. The service worker does not cache API responses.
