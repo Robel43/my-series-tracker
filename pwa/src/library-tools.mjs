@@ -57,14 +57,25 @@ export function calendarFile(items){
 }
 export function validateExtra(input){
   if(input.runtimeMinutes!=null&&!integer(input.runtimeMinutes,1,1440))throw Error('Runtime must be between 1 and 1440 minutes.');
+  if(input.premiereDate!=null&&!validDateKey(input.premiereDate))throw Error('Choose a valid premiere date.');
+  if(input.metadataId!=null&&(!integer(input.metadataId,1,1e9)||!['tvmaze','tmdb'].includes(input.metadataProvider??'tmdb')))throw Error('Invalid metadata source.');
+  if(input.episodeMetadata!==undefined){if(!Array.isArray(input.episodeMetadata)||input.episodeMetadata.length>5000)throw Error('Invalid episode metadata.');const seen=new Set();for(const e of input.episodeMetadata){const key=e?.season+':'+e?.number;if(!integer(e?.season,1,100)||!integer(e?.number,1,500)||e.airDate!=null&&!validDateKey(e.airDate)||typeof e.name!=='string'||e.name.length>240||seen.has(key))throw Error('Invalid episode metadata.');seen.add(key);}}
   if(input.nextReleaseDate!=null&&!validDateKey(input.nextReleaseDate))throw Error('Choose a valid release date.');
-  if(input.coverArt!==undefined&&input.coverArt!==null&&(typeof input.coverArt!=='string'||input.coverArt.length>4*1024*1024||!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(input.coverArt)))throw Error('Choose a PNG, JPEG, WebP or GIF under 3 MB.');
+  for(const art of [input.coverArt,input.backdropArt])if(art!==undefined&&art!==null&&(typeof art!=='string'||art.length>4*1024*1024||!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(art)))throw Error('Choose a PNG, JPEG, WebP or GIF under 3 MB.');
   if(input.tags!==undefined&&(!Array.isArray(input.tags)||input.tags.length>30||input.tags.some(t=>typeof t!=='string'||t.length>80)))throw Error('Use up to 30 short genres or tags.');
   if(input.collectionIds!==undefined&&(!Array.isArray(input.collectionIds)||input.collectionIds.some(id=>typeof id!=='string')))throw Error('Invalid collection.');
 }
 export function extraFields(input){
-  const out={};for(const k of ['runtimeMinutes','nextReleaseDate','coverArt','tags','collectionIds'])if(input[k]!==undefined)out[k]=input[k];
+  const out={};for(const k of ['runtimeMinutes','premiereDate','nextReleaseDate','coverArt','backdropArt','tags','collectionIds'])if(input[k]!==undefined)out[k]=input[k];
+  if(input.metadataId!=null){out.metadataId=input.metadataId;out.metadataProvider=input.metadataProvider??'tmdb';}
   return out;
+}
+// A metadata date never replaces an existing manual date or changes a watched episode.
+export function episodeMetadataPatch(info,previous,watched=false){
+ if(!info)return {};const patch={};
+ if(info.name&&!previous?.episodeName)patch.episodeName=info.name;
+ const date=info.airDate;if(date&&!watched&&(!previous?.airDate||previous.airDate===previous.providerAirDate)&&!(previous?.released&&date>dayKey())){patch.airDate=date;patch.providerAirDate=date;patch.released=date<=dayKey();}
+ return patch;
 }
 export async function saveCollection(db,id,name){
   name=String(name??'').trim();if(!name||name.length>80)throw Error('Enter a collection name (up to 80 characters).');
@@ -90,6 +101,7 @@ export async function editLibraryTitle(db,id,input,validateManual){
     if(entry.type==='series'&&input.seasons){
       if(input.seasons.length<oldSeasons.length)throw Error('Existing seasons cannot be removed.');
       const done=new Set(events.map(e=>e.episodeId));
+      const metadata=new Map((input.episodeMetadata??[]).map(e=>[e.season+':'+e.number,e]));
       for(const [i,s] of input.seasons.entries()){
         const number=i+1,old=oldSeasons.find(x=>x.number===number),eps=oldEpisodes.filter(e=>e.seasonNumber===number);
         if(old&&s.count<old.episodeCount||eps.some(e=>e.number>s.count))throw Error('Episode counts cannot be reduced below the existing structure.');
@@ -102,8 +114,15 @@ export async function editLibraryTitle(db,id,input,validateManual){
         else await db.table('seasons').add({id:seasonId,entryId:id,number,episodeCount:s.count});
         for(let n=1;n<=s.count;n++){
           const previous=eps.find(e=>e.number===n);
-          if(previous)await db.table('episodes').update(previous.id,{released:n<=s.released||previous.released===true||done.has(previous.id)});
-          else await db.table('episodes').add({id:crypto.randomUUID(),entryId:id,seasonId,seasonNumber:number,number:n,released:n<=s.released,airDate:null,...(!old&&entry.legacyProgress&&n<=prior?{watchedBeforeTracking:true}:{})});
+          const known=metadata.get(number+':'+n);
+          if(previous)await db.table('episodes').update(previous.id,{released:n<=s.released||previous.released===true||done.has(previous.id),...episodeMetadataPatch(known,previous,done.has(previous.id)||previous.watchedBeforeTracking)});
+          else {
+            const priorWatched=!old&&entry.legacyProgress&&n<=prior;
+            const patch=episodeMetadataPatch(known,null,false);
+            // Prior watched confirmation must not conflict with a provider's future date.
+            if(priorWatched&&patch.airDate&&patch.airDate>dayKey())throw Error('Previously watched episodes include a future release. Review your match and counts.');
+            await db.table('episodes').add({id:crypto.randomUUID(),entryId:id,seasonId,seasonNumber:number,number:n,released:n<=s.released,airDate:null,...patch,...(priorWatched?{watchedBeforeTracking:true,released:true}:{})});
+          }
         }
       }
     }
@@ -121,7 +140,7 @@ export async function updateEpisodeRelease(db,entryId,id,{airDate,released}){
     if(!entry||entry.deletedAt||episode?.entryId!==entryId)throw Error('Episode not found.');
     const watched=episode.watchedBeforeTracking||(await db.table('viewingEvents').where('episodeId').equals(id).count())>0;
     if(watched&&(!released||airDate&&airDate>dayKey()))throw Error('A watched episode must remain released.');
-    await db.table('episodes').update(id,{released,airDate});
+    await db.table('episodes').update(id,{released,airDate,providerAirDate:null});
     await db.table('entries').update(entryId,{updatedAt:new Date().toISOString()});
   });
 }

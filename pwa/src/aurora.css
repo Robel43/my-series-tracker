@@ -114,3 +114,67 @@ nav button{transition:none}
 .genre-list>div{grid-template-columns:minmax(76px,1fr) minmax(36px,1.6fr) max-content}
 .genre-list strong{white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums;min-width:42px}
 .agenda-date,.agenda-open>.agenda-date{white-space:normal;max-width:92px;text-wrap:balance}
+
+/* Midnight Aurora artwork and metadata refinement. Keep the approved theme tokens. */
+.feature-position{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px;white-space:nowrap}
+.feature-position + .link{min-width:36px}
+.feature-strip{gap:10px;padding-bottom:10px}
+.feature{height:224px;flex-basis:85px;transition:flex-basis .66s cubic-bezier(.22,.61,.36,1),border-color .42s ease,box-shadow .42s ease}
+.feature.chosen{flex-basis:57%}
+.feature>.art.has-art img{object-position:center 34%}
+.feature-copy{padding-top:46px}
+.release-card .art img{object-position:center 35%}
+.list-card .art.small-art{width:56px;height:78px;aspect-ratio:2/3}
+.list-card .art.small-art img{object-fit:cover}
+.grid-card .art{aspect-ratio:2/3}
+.grid-card .card-copy{padding:10px;min-height:102px}
+.series-hero>.art.has-art img{object-position:center 34%}
+.series-hero:has(.has-art){min-height:160px}
+.series-hero:has(.has-art) .hero-copy{background:linear-gradient(0deg,#07151d 0%,#07151de8 42%,#07151d00);color:#f3f9fb}
+.series-hero:has(.has-art) .hero-copy p{color:#d6ebee}
+.episode-row strong{display:grid;gap:2px}
+.episode-row .episode-name{font-size:14px;font-weight:550;line-height:1.25;color:var(--text)}
+.lookup-panel{padding:14px;margin:10px 0 16px}
+.lookup-panel .heading{margin:0 0 12px}
+.lookup-panel .heading h2{font-size:19px;margin:0}
+.provider-pill{font-size:12px;color:var(--accent);background:var(--accent-soft);border-radius:20px;padding:5px 9px;white-space:nowrap}
+.lookup-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.lookup-search label{font-size:13px;color:var(--muted)}
+.lookup-search input{background:var(--surface);padding:10px}
+.lookup-search .primary{width:auto;margin:0;min-height:47px;padding:9px 12px;font-size:14px}
+.lookup-results{display:grid;margin:12px 0 0;gap:7px}
+.lookup-result{display:grid;grid-template-columns:48px minmax(0,1fr) 18px;align-items:center;gap:11px;width:100%;text-align:left;padding:7px;background:var(--surface);border:1px solid var(--line);border-radius:11px}
+.lookup-result>img,.lookup-placeholder{width:48px;height:68px;object-fit:cover;border-radius:6px;background:var(--surface2)}
+.lookup-placeholder{display:grid;place-items:center;color:var(--muted)}
+.lookup-result>span{display:grid;gap:4px;min-width:0}
+.lookup-result strong{font-size:16px;line-height:1.25}
+.lookup-result small{font-size:12px;color:var(--muted);line-height:1.3}
+.lookup-result>svg{width:18px;color:var(--accent)}
+.source-credit{font-size:12px;color:var(--muted);margin:12px 0 0;line-height:1.5}
+.match-preview{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.match-preview-top{display:flex;align-items:center;gap:14px}
+.match-preview-top>img{width:82px;height:115px;border-radius:10px;object-fit:cover;flex:none}
+.match-preview-top>div{min-width:0;flex:1}
+.match-preview h3{font-size:21px;margin:0 0 3px;line-height:1.14}
+.match-preview p{font-size:13px;color:var(--muted)}
+.match-metrics{display:flex;gap:8px;margin-top:9px}
+.match-metrics span{display:grid;padding:7px 9px;border-radius:9px;background:var(--surface2);color:var(--muted);font-size:12px;min-width:0;line-height:1.2}
+.match-metrics strong{font-size:20px;color:var(--text);line-height:1.15}
+.matched-seasons{display:flex;gap:5px;overflow-x:auto;padding:10px 0;scrollbar-width:thin}
+.matched-seasons span{font-size:12px;white-space:nowrap;background:var(--accent-soft);color:var(--text);border-radius:9px;padding:6px 8px}
+.match-preview .match-date{display:flex;align-items:center;gap:7px;color:var(--accent);font-weight:650;margin:8px 0}
+.match-date svg{width:18px;flex:none}
+.match-preview .primary{margin:12px 0 3px}
+.autofill-action{display:flex;text-align:left;width:100%;justify-content:flex-start;color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:650;padding:11px 12px;min-height:48px}
+.autofill-action span{flex:1;min-width:0}.autofill-action svg:last-child{width:16px}
+.metadata-filled{display:flex;gap:8px;align-items:center;padding:10px;border:1px solid var(--accent);border-radius:11px;background:var(--accent-soft);font-size:14px;color:var(--text)}
+.metadata-filled svg{flex:none;color:var(--accent)}
+.lookup-status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin:14px 0}
+.loading-ring{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent);animation:metadata-spin 1s linear infinite;flex:none}
+@keyframes metadata-spin{to{transform:rotate(360deg)}}
+.title-form[hidden]{display:none}
+.season-review{margin:3px 0 8px}
+.credits p{font-size:13px;color:var(--muted)}
+@media(min-width:700px){.feature{height:290px;flex-basis:140px}.feature.chosen{flex-basis:39%}.series-hero:has(.has-art){min-height:210px}.grid-card .art{aspect-ratio:2/3}.lookup-panel{max-width:700px}}
+@media(max-width:360px){.feature{height:205px;flex-basis:80px}.feature.chosen{flex-basis:57%}.lookup-search .primary{padding:8px}.lookup-panel{padding:11px}.lookup-result{gap:8px}.match-preview-top>img{width:72px;height:102px}.match-metrics span{padding:6px}.list-card .art.small-art{width:54px;height:74px}}
+@media(prefers-reduced-motion:reduce){.loading-ring{animation:none}.feature{transition:none!important}}

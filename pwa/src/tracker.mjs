@@ -1,4 +1,4 @@
-import {extraFields,validateExtra,editLibraryTitle,validDateKey,dayKey} from './library-tools.mjs';
+import {extraFields,validateExtra,editLibraryTitle,validDateKey,dayKey,episodeMetadataPatch} from './library-tools.mjs';
 // Explicit local tracking. Imported summary counters are never used to invent dated views.
 const types = new Set(['movie', 'series']);
 const statuses = new Set(['plan_to_watch', 'watching', 'completed', 'dropped', 'on_hold']);
@@ -31,12 +31,13 @@ export function latestWatch(events) {
 export async function addManualTitle(db, input) {
   validateManual(input);
   const now = new Date().toISOString(), id = crypto.randomUUID();
-  const entry = {id, title:input.title.trim(), type:input.type, status:input.status, rating:input.rating ?? null, platform:input.platform?.trim() ?? '', notes:input.notes?.trim() ?? '', tags:[], collectionIds:[], dateAdded:now, updatedAt:now, progressOrigin:'explicit-tracking', ...extraFields(input), ...(input.metadataId ? {metadataId:input.metadataId,metadataProvider:'tmdb'} : {})};
+  const entry = {id, title:input.title.trim(), type:input.type, status:input.status, rating:input.rating ?? null, platform:input.platform?.trim() ?? '', notes:input.notes?.trim() ?? '', tags:[], collectionIds:[], dateAdded:now, updatedAt:now, progressOrigin:'explicit-tracking', ...extraFields(input)};
   const seasons = [], episodes = [];
+  const metadata=new Map((input.episodeMetadata??[]).map(e=>[e.season+':'+e.number,e]));
   if (entry.type === 'series') input.seasons.forEach((s,i) => {
     const seasonId = crypto.randomUUID(), number = i+1;
     seasons.push({id:seasonId, entryId:id, number, episodeCount:s.count});
-    for(let n=1;n<=s.count;n++) episodes.push({id:crypto.randomUUID(),entryId:id,seasonId,seasonNumber:number,number:n,released:n<=s.released,airDate:null});
+    for(let n=1;n<=s.count;n++) episodes.push({id:crypto.randomUUID(),entryId:id,seasonId,seasonNumber:number,number:n,released:n<=s.released,airDate:null,...episodeMetadataPatch(metadata.get(number+':'+n),null)});
   });
   await db.transaction('rw',db.table('entries'),db.table('seasons'),db.table('episodes'),db.table('collections'),async()=>{
     if(input.collectionIds?.length&&(await db.table('collections').bulkGet(input.collectionIds)).some(c=>!c))throw Error('Collection not found.');

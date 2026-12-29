@@ -1,0 +1,35 @@
+import {test,expect} from '@playwright/test';
+import {createServer} from 'node:http';
+import {readFile} from 'node:fs/promises';
+import {resolve,extname,sep} from 'node:path';
+const mime:Record<string,string>={'.html':'text/html','.js':'application/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
+test('series lookup fills artwork, dates and episodes and keeps personal info on refresh',async({page},info)=>{
+ const root=resolve('dist'),poster=await readFile(resolve(root,'seriestracker-pink-192.png'));
+ const server=createServer(async(req,res)=>{
+  const path=new URL(req.url!,'http://localhost').pathname;
+  if(path==='/api/metadata/search'){res.writeHead(200,{'Content-Type':'application/json'});res.end('{"available":false}');return}
+  if(path==='/api/metadata/tvmaze-artwork'){res.writeHead(200,{'Content-Type':'image/png'});res.end(poster);return}
+  const file=resolve(root,'.'+(path==='/'?'/index.html':path));if(!file.startsWith(root+sep)){res.writeHead(403);res.end();return}
+  try{res.writeHead(200,{'Content-Type':mime[extname(file)]??'application/octet-stream'});res.end(await readFile(file))}catch{res.writeHead(404);res.end()}
+ });
+ await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const a=server.address();if(!a||typeof a==='string')throw Error('No server');const origin='http://127.0.0.1:'+a.port;
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));const url='https://static.tvmaze.com/uploads/images/medium_portrait/1/123.png';
+ const show={id:42,name:'Test Galaxy',premiered:'2020-01-01',image:{medium:url},genres:['Drama'],averageRuntime:43};
+ await page.route('https://static.tvmaze.com/**',r=>r.fulfill({contentType:'image/png',body:poster}));
+ await page.route('https://api.tvmaze.com/**',async r=>{const p=new URL(r.request().url()).pathname;let body:any=p==='/search/shows'?[{show}]:p==='/shows/42'?show:p.endsWith('/seasons')?[{number:1,episodeOrder:3},{number:2,episodeOrder:1}]:p.endsWith('/episodes')?[{season:1,number:1,name:'Pilot',airdate:'2020-01-01'},{season:1,number:2,name:'Chapter two',airdate:'2020-01-02'},{season:1,number:3,name:'Future',airdate:'2099-01-01'}]:[];await r.fulfill({json:body,headers:{'Access-Control-Allow-Origin':'*'}})});
+ try{
+  await page.setViewportSize({width:360,height:800});await page.goto(origin+'/#home');
+  await page.getByRole('button',{name:'Add title',exact:true}).first().click();await page.getByRole('button',{name:'Series',exact:true}).click();await page.getByLabel('Title',{exact:true}).fill('Test Galaxy');
+  await page.getByRole('button',{name:'Find artwork & series details'}).click();await expect(page.getByRole('button',{name:/Test Galaxy/})).toBeVisible();
+  await page.screenshot({path:info.outputPath('metadata-search-dark.png')});await page.getByRole('button',{name:/Test Galaxy/}).click();await expect(page.getByRole('button',{name:'Use details'})).toBeVisible();await expect(page.locator('.match-metrics')).toContainText('4');
+  await page.screenshot({path:info.outputPath('metadata-preview-dark.png')});await page.getByRole('button',{name:'Use details'}).click();await expect(page.getByRole('img',{name:'Selected artwork'})).toBeVisible();await expect(page.getByLabel('First aired')).toHaveValue('2020-01-01');await expect(page.getByLabel('Next release')).toHaveValue('2099-01-01');
+  await page.getByRole('button',{name:/Review counts/}).click();await expect(page.getByLabel('Total episodes').first()).toHaveValue('3');await expect(page.getByLabel('Total episodes').nth(1)).toHaveValue('1');
+  await page.getByLabel('Rating (0–10)').fill('8.75');await page.getByLabel('Status',{exact:true}).selectOption('watching');await page.getByLabel('Notes',{exact:true}).fill('Personal note');
+  await page.getByRole('button',{name:'Save title'}).click();await expect(page.getByRole('heading',{name:'Test Galaxy'})).toBeVisible();await expect(page.locator('.episode-row').first()).toContainText('Pilot');await page.getByRole('button',{name:'Mark S1 · E1 watched'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E2 watched'})).toBeVisible();
+  await page.getByRole('button',{name:'Edit',exact:true}).click();await page.getByRole('button',{name:'Refresh series details'}).click();await page.getByRole('button',{name:/Test Galaxy/}).click();await page.getByRole('button',{name:'Use details'}).click();await expect(page.getByLabel('Rating (0–10)')).toHaveValue('8.75');await expect(page.getByLabel('Notes',{exact:true})).toHaveValue('Personal note');
+  await page.getByRole('button',{name:'Save changes'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E2 watched'})).toBeVisible();
+  await page.getByRole('button',{name:'Light mode'}).click();await page.waitForTimeout(350);await page.screenshot({path:info.outputPath('metadata-details-light.png')});await page.getByRole('navigation').getByRole('button',{name:'Home'}).click();await expect(page.locator('.feature.chosen .art img')).toHaveAttribute('src',/^data:image\/jpeg;base64,/);await page.screenshot({path:info.outputPath('metadata-home-light.png')});
+  for(const width of [320,390,768]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)}
+  expect(errors).toEqual([]);
+ }finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()))}
+});
