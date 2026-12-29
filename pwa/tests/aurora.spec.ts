@@ -31,7 +31,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await page.getByRole('button',{name:'Save title'}).click();
  await expect(page.getByRole('heading',{name:'Beyond the Horizon — extended title'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Mark S1 · E1 watched'})).toBeVisible();
- await page.screenshot({path:info.outputPath('series-details-dark.png'),fullPage:true});
+ await page.screenshot({path:info.outputPath('series-details-dark.png'),fullPage:false});
  await page.getByRole('button',{name:'Mark S1 · E1 watched'}).click();
  await page.getByRole('button',{name:'Mark S1 · E2 watched'}).click();
  await page.getByRole('tab',{name:'Watch History'}).click();
@@ -44,7 +44,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await expect(page.getByTestId('rating-display')).toHaveText('8.75/10');
  await page.getByRole('button',{name:'Light mode'}).click();
  await page.getByRole('tab',{name:'Episodes'}).click();
- await page.screenshot({path:info.outputPath('series-details-light.png'),fullPage:true});
+ await page.screenshot({path:info.outputPath('series-details-light.png'),fullPage:false});
  let sizes=await page.locator('.episode-row strong, .episode-row span').evaluateAll(nodes=>nodes.map(n=>parseFloat(getComputedStyle(n).fontSize)));
  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(14);
  await page.getByRole('navigation').getByRole('button',{name:'Library'}).click();
