@@ -108,3 +108,9 @@ nav button{min-height:54px;border-radius:9px;color:var(--text)}nav button.curren
 .sheet-scrim{position:fixed;inset:0;z-index:12;background:#0009;display:flex;align-items:flex-end;justify-content:center;padding:12px}.release-sheet{width:min(100%,480px);border:1px solid var(--line);border-radius:20px;background:var(--surface);padding:17px 16px calc(17px + env(safe-area-inset-bottom));box-shadow:var(--shadow);animation:sheet-in .42s cubic-bezier(.2,.7,.3,1) both}.release-sheet form{display:grid;gap:16px}.release-sheet h2{margin:0}.release-sheet .check-line{min-height:44px}.release-sheet .heading{margin-bottom:14px}
 @keyframes sheet-in{from{transform:translateY(24px);opacity:0}to{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.release-sheet{animation:none}}
+
+/* Keep navigation readable throughout theme switching and percentages on one line. */
+nav button{transition:none}
+.genre-list>div{grid-template-columns:minmax(76px,1fr) minmax(36px,1.6fr) max-content}
+.genre-list strong{white-space:nowrap;overflow-wrap:normal;font-variant-numeric:tabular-nums;min-width:42px}
+.agenda-date,.agenda-open>.agenda-date{white-space:normal;max-width:92px;text-wrap:balance}
