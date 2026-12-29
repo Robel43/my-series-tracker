@@ -10,7 +10,7 @@ const source=JSON.stringify(backup);
 test('preview, explicitly import, reject duplicate and conflicting imports, then offline reload', async ({page})=>{
   const root=resolve('dist');let disconnected=false;let nextRevision=false;
   const server=createServer(async (req,res)=>{
-    if(disconnected){req.socket.destroy();return;}
+    if(disconnected){res.writeHead(503,{'Cache-Control':'no-store'});res.end('Test server offline');return;}
     const pathname=new URL(req.url!,'http://localhost').pathname;
     // Match Cloudflare Pages' production HTML canonicalization.
     if(pathname==='/index.html'){res.writeHead(308,{Location:'/','Cache-Control':'no-store'});res.end();return;}

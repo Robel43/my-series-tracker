@@ -1,13 +1,13 @@
 name: SeriesTracker PWA foundation (no deployment)
 on:
   push:
-    branches: ['pwa/phase-1-foundation', 'pwa/midnight-aurora-preview']
+    branches: ['pwa/phase-1-foundation', 'pwa/midnight-aurora-preview', 'pwa/midnight-aurora-acceptance']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
-    if: github.ref == 'refs/heads/pwa/phase-1-foundation' || github.ref == 'refs/heads/pwa/midnight-aurora-preview'
+    if: github.ref == 'refs/heads/pwa/phase-1-foundation' || github.ref == 'refs/heads/pwa/midnight-aurora-preview' || github.ref == 'refs/heads/pwa/midnight-aurora-acceptance'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -35,3 +35,4 @@ jobs:
           name: aurora-${{ matrix.browser }}-screens
           path: pwa/test-results/**/*.png
           if-no-files-found: ignore
+          overwrite: true

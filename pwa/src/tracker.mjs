@@ -1,3 +1,4 @@
+import {extraFields,validateExtra,editLibraryTitle,validDateKey,dayKey} from './library-tools.mjs';
 // Explicit local tracking. Imported summary counters are never used to invent dated views.
 const types = new Set(['movie', 'series']);
 const statuses = new Set(['plan_to_watch', 'watching', 'completed', 'dropped', 'on_hold']);
@@ -6,6 +7,7 @@ export function formatRating(rating) {
   return typeof rating === 'number' && Number.isFinite(rating) && rating >= 0 && rating <= 10 ? String(rating) + '/10' : 'Not rated';
 }
 export function validateManual(input) {
+  validateExtra(input);
   if (!types.has(input.type) || typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 300) throw Error('Enter a valid title.');
   if (!statuses.has(input.status)) throw Error('Choose a valid status.');
   if (input.rating != null && (typeof input.rating !== 'number' || !Number.isFinite(input.rating) || input.rating < 0 || input.rating > 10)) throw Error('Rating must be between 0 and 10.');
@@ -21,7 +23,7 @@ export function validateManual(input) {
 }
 export function getNextEpisode(episodes, events, now = Date.now()) {
   const done = new Set(events.map(e => e.episodeId));
-  return [...episodes].sort((a,b) => a.seasonNumber-b.seasonNumber || a.number-b.number).find(e => !done.has(e.id) && (e.released === true || (e.airDate && Number.isFinite(Date.parse(e.airDate)) && Date.parse(e.airDate) <= now))) || null;
+  return [...episodes].sort((a,b) => a.seasonNumber-b.seasonNumber || a.number-b.number).find(e => !done.has(e.id) && !e.watchedBeforeTracking && (e.released === true || (e.airDate && Number.isFinite(Date.parse(e.airDate)) && (validDateKey(e.airDate)?e.airDate<=dayKey(new Date(now)):Date.parse(e.airDate)<=now)))) || null;
 }
 export function latestWatch(events) {
   return [...events].sort((a,b) => (b.sequence ?? 0)-(a.sequence ?? 0) || b.watchedAt.localeCompare(a.watchedAt) || b.id.localeCompare(a.id))[0] || null;
@@ -29,20 +31,22 @@ export function latestWatch(events) {
 export async function addManualTitle(db, input) {
   validateManual(input);
   const now = new Date().toISOString(), id = crypto.randomUUID();
-  const entry = {id, title:input.title.trim(), type:input.type, status:input.status, rating:input.rating ?? null, platform:input.platform?.trim() ?? '', notes:input.notes?.trim() ?? '', tags:[], collectionIds:[], dateAdded:now, updatedAt:now, progressOrigin:'explicit-tracking', ...(input.metadataId ? {metadataId:input.metadataId,metadataProvider:'tmdb'} : {})};
+  const entry = {id, title:input.title.trim(), type:input.type, status:input.status, rating:input.rating ?? null, platform:input.platform?.trim() ?? '', notes:input.notes?.trim() ?? '', tags:[], collectionIds:[], dateAdded:now, updatedAt:now, progressOrigin:'explicit-tracking', ...extraFields(input), ...(input.metadataId ? {metadataId:input.metadataId,metadataProvider:'tmdb'} : {})};
   const seasons = [], episodes = [];
   if (entry.type === 'series') input.seasons.forEach((s,i) => {
     const seasonId = crypto.randomUUID(), number = i+1;
     seasons.push({id:seasonId, entryId:id, number, episodeCount:s.count});
     for(let n=1;n<=s.count;n++) episodes.push({id:crypto.randomUUID(),entryId:id,seasonId,seasonNumber:number,number:n,released:n<=s.released,airDate:null});
   });
-  await db.transaction('rw',db.table('entries'),db.table('seasons'),db.table('episodes'),async()=>{
+  await db.transaction('rw',db.table('entries'),db.table('seasons'),db.table('episodes'),db.table('collections'),async()=>{
+    if(input.collectionIds?.length&&(await db.table('collections').bulkGet(input.collectionIds)).some(c=>!c))throw Error('Collection not found.');
     await db.table('entries').add(entry);
     await db.table('seasons').bulkAdd(seasons);
     await db.table('episodes').bulkAdd(episodes);
   });
   return id;
 }
+export const editTitle=(db,id,input)=>editLibraryTitle(db,id,input,validateManual);
 export async function updateRating(db, id, rating) {
   if (rating !== null && (typeof rating !== 'number' || !Number.isFinite(rating) || rating < 0 || rating > 10)) throw Error('Rating must be between 0 and 10.');
   await db.table('entries').update(id,{rating});
