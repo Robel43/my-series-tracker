@@ -1,0 +1,11 @@
+import { defineConfig, devices } from '@playwright/test';
+export default defineConfig({
+  testDir:'./tests', testMatch:'**/*.spec.ts', fullyParallel:true,
+  reporter: 'line', timeout: 90000,
+  use:{serviceWorkers:'allow'},
+  projects:[
+    {name:'chromium',use:{...devices['Desktop Chrome'],viewport:{width:390,height:844}}},
+    {name:'firefox',use:{...devices['Desktop Firefox']}},
+    {name:'webkit',use:{...devices['Desktop Safari'],viewport:{width:390,height:844}}}
+  ]
+});

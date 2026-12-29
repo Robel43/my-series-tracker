@@ -1,0 +1,13 @@
+/* Intentionally neutral utility styling — no selected UI design implemented. */
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #f5f5f5; color: #202020; }
+main { width: min(100% - 2rem, 48rem); margin: 1.5rem auto; padding-bottom: env(safe-area-inset-bottom,0); overflow-wrap: anywhere; }
+section { padding: 1rem; margin: 1rem 0; border: 1px solid #b9b9b9; background: white; border-radius: 8px; }
+h1,h2,h3 { line-height: 1.2; }
+button,input { max-width: 100%; font: inherit; margin: .35rem .5rem .35rem 0; }
+button { min-height: 44px; padding: .5rem .75rem; }
+label { display:block; font-weight: 650; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: .3rem; }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+[role=alert] { border: 1px solid #a50000; padding: 1rem; color: #8a0000; background: #fff; }
+:focus-visible { outline: 3px solid #225ac9; outline-offset: 3px; }
