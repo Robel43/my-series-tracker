@@ -32,3 +32,9 @@ test('TVmaze artwork proxy rejects external and traversal paths without network'
   const r=await artwork({request:new Request('https://app.example/api?'+new URLSearchParams({path}))});assert.equal(r.status,400);
  }
 });
+test('series proxy rejects arbitrary endpoint and invalid id / query',async()=>{
+ const {onRequest}=await import('../functions/api/metadata/tvmaze.js');
+ for(const args of [{resource:'https://evil.example'},{resource:'show',id:'../foo'},{resource:'search',q:'x'}]){
+  const r=await onRequest({request:new Request('https://app.example/api?'+new URLSearchParams(args))});assert.equal(r.status,400)
+ }
+});

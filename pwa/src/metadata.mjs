@@ -29,19 +29,26 @@ export function normalizeSeries(show,seasonList,episodeList,images=[],today=dayK
   const background=(Array.isArray(images)?images:[]).filter(x=>x?.type==='background').sort((a,b)=>Number(!!b.main)-Number(!!a.main)).map(x=>imagePath(x.resolutions?.original?.url)).find(Boolean)??null;
   return {provider:'tvmaze',id:show.id,title:str(show.name),premiereDate:date(show.premiered),nextReleaseDate:upcoming,posterPath:poster(show),backdropPath:background,genres:(Array.isArray(show.genres)?show.genres:[]).map(x=>str(x,80)).filter(Boolean).slice(0,30),runtimeMinutes:int(show.averageRuntime,1,1440)?show.averageRuntime:int(show.runtime,1,1440)?show.runtime:null,seasons:contiguous,partial:partial||!contiguous.length,knownSeasons:rows.length,totalEpisodes:contiguous.reduce((n,s)=>n+s.count,0)};
 }
-async function fetchJson(path){
-  const res=await fetch('https://api.tvmaze.com'+path,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'});
+async function fetchJson(resource,params={}){
+  const query=new URLSearchParams({resource,...params});
+  let res;
+  // Same-origin function avoids device-specific cross-origin behaviour. Local dev can use CORS.
+  const direct=resource==='search'?'/search/shows?'+new URLSearchParams({q:params.q}):'/shows/'+params.id+(resource==='show'?'':'/'+resource);
+  try{
+    res=await fetch('./api/metadata/tvmaze?'+query,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'});
+    if(res.status===404||!res.headers.get('content-type')?.includes('application/json'))throw Error('Local proxy unavailable');
+  }catch{res=await fetch('https://api.tvmaze.com'+direct,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'})}
   if(!res.ok)throw Error(res.status===429?'TVmaze is busy. Wait a few seconds and try again.':'TVmaze is unavailable. Check your internet connection or enter manually.');
   return res.json();
 }
 export async function searchSeries(query){
   query=query.trim();if(query.length<2||query.length>120)throw Error('Enter at least two characters.');
-  return normalizeSearch(await fetchJson('/search/shows?'+new URLSearchParams({q:query})));
+  return normalizeSearch(await fetchJson('search',{q:query}));
 }
 export async function loadSeries(id){
-  if(!int(id,1,1e9))throw Error('Invalid series.');
-  const base='/shows/'+id;
-  const [show,seasons,episodes,images]=await Promise.all([fetchJson(base),fetchJson(base+'/seasons'),fetchJson(base+'/episodes'),fetchJson(base+'/images').catch(()=>[])]);
+  if(!int(id,1,999999999))throw Error('Invalid series.');
+  const args={id:String(id)};
+  const [show,seasons,episodes,images]=await Promise.all([fetchJson('show',args),fetchJson('seasons',args),fetchJson('episodes',args),fetchJson('images',args).catch(()=>[])]);
   if(show.id!==id)throw Error('Unexpected series response.');
   return normalizeSeries(show,seasons,episodes,images);
 }
