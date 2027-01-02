@@ -1,4 +1,5 @@
 import {TABLES} from './db.mjs';
+import {validPosition} from './progress.mjs';
 const isObject=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
 const validId=x=>typeof x==='string'&&x.length>0;
 const dateOK=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
@@ -16,6 +17,7 @@ export function inspectSnapshot(text){
   const statuses=['plan_to_watch','watching','completed','dropped','on_hold'];
   for(const t of tables.entries){
     if(typeof t.title!=='string'||!t.title.trim()||!['series','movie'].includes(t.type)||!statuses.includes(t.status))fail('title');
+    if(t.trackingPosition!=null&&(t.type!=='series'||!validPosition(t.trackingPosition)))fail('tracking position');
     if(t.rating!=null&&(typeof t.rating!=='number'||!Number.isFinite(t.rating)||t.rating<0||t.rating>10))fail('rating');
     if(!dateOK(t.dateAdded)||t.collectionIds!=null&&(!Array.isArray(t.collectionIds)||t.collectionIds.some(id=>!maps.collections.has(id))))fail('title reference');
     if(t.tags!=null&&(!Array.isArray(t.tags)||t.tags.some(x=>typeof x!=='string')))fail('tags');

@@ -1,3 +1,4 @@
+import {atOrBefore,validPosition} from './progress.mjs';
 import {extraFields,validateExtra,editLibraryTitle,validDateKey,dayKey,episodeMetadataPatch} from './library-tools.mjs';
 // Explicit local tracking. Imported summary counters are never used to invent dated views.
 const types = new Set(['movie', 'series']);
@@ -11,7 +12,7 @@ export function validateManual(input) {
   if (!types.has(input.type) || typeof input.title !== 'string' || !input.title.trim() || input.title.trim().length > 300) throw Error('Enter a valid title.');
   if (!statuses.has(input.status)) throw Error('Choose a valid status.');
   if (input.rating != null && (typeof input.rating !== 'number' || !Number.isFinite(input.rating) || input.rating < 0 || input.rating > 10)) throw Error('Rating must be between 0 and 10.');
-  if (input.type === 'series') {
+  if (input.type === 'series' && input.seasons!==undefined) {
     if (!Array.isArray(input.seasons) || !int(input.seasons.length, 1, 100)) throw Error('Enter between 1 and 100 seasons.');
     let count = 0;
     for (const season of input.seasons) {
@@ -21,9 +22,10 @@ export function validateManual(input) {
     if (count > 5000) throw Error('Enter at most 5,000 episodes at a time.');
   }
 }
-export function getNextEpisode(episodes, events, now = Date.now()) {
+/** @param {any[]} episodes @param {any[]} events @param {number} [now] @param {{season:number,episode:number}|null} [position] */
+export function getNextEpisode(episodes, events, now = Date.now(), position = null) {
   const done = new Set(events.map(e => e.episodeId));
-  return [...episodes].sort((a,b) => a.seasonNumber-b.seasonNumber || a.number-b.number).find(e => !done.has(e.id) && !e.watchedBeforeTracking && (e.released === true || (e.airDate && Number.isFinite(Date.parse(e.airDate)) && (validDateKey(e.airDate)?e.airDate<=dayKey(new Date(now)):Date.parse(e.airDate)<=now)))) || null;
+  return [...episodes].sort((a,b) => a.seasonNumber-b.seasonNumber || a.number-b.number).find(e => (validPosition(position)?!atOrBefore(e,position):!done.has(e.id) && !e.watchedBeforeTracking) && (e.released === true || (e.airDate && Number.isFinite(Date.parse(e.airDate)) && (validDateKey(e.airDate)?e.airDate<=dayKey(new Date(now)):Date.parse(e.airDate)<=now)))) || null;
 }
 export function latestWatch(events) {
   return [...events].sort((a,b) => (b.sequence ?? 0)-(a.sequence ?? 0) || b.watchedAt.localeCompare(a.watchedAt) || b.id.localeCompare(a.id))[0] || null;
@@ -34,7 +36,7 @@ export async function addManualTitle(db, input) {
   const entry = {id, title:input.title.trim(), type:input.type, status:input.status, rating:input.rating ?? null, platform:input.platform?.trim() ?? '', notes:input.notes?.trim() ?? '', tags:[], collectionIds:[], dateAdded:now, updatedAt:now, progressOrigin:'explicit-tracking', ...extraFields(input)};
   const seasons = [], episodes = [];
   const metadata=new Map((input.episodeMetadata??[]).map(e=>[e.season+':'+e.number,e]));
-  if (entry.type === 'series') input.seasons.forEach((s,i) => {
+  if (entry.type === 'series') (input.seasons??[]).forEach((s,i) => {
     const seasonId = crypto.randomUUID(), number = i+1;
     seasons.push({id:seasonId, entryId:id, number, episodeCount:s.count});
     for(let n=1;n<=s.count;n++) episodes.push({id:crypto.randomUUID(),entryId:id,seasonId,seasonNumber:number,number:n,released:n<=s.released,airDate:null,...episodeMetadataPatch(metadata.get(number+':'+n),null)});
@@ -61,14 +63,19 @@ export async function markWatched(db, id, expectedEpisodeId = null) {
     let episode = null;
     if (entry.type==='series') {
       const episodes = await db.table('episodes').where('entryId').equals(id).toArray();
-      episode = getNextEpisode(episodes, events);
+      episode = getNextEpisode(episodes, events, Date.now(), entry.trackingPosition??null);
       if (!episode || episode.id !== expectedEpisodeId) throw Error('The next episode changed or is not confirmed released. Refresh and try again.');
-    } else if (entry.status==='completed' || events.length) throw Error('This movie is already marked watched.');
+    } else if (entry.status==='completed') throw Error('This movie is already marked watched.');
+    else if(events.length){await db.table('entries').update(id,{status:'completed',updatedAt:new Date().toISOString()});return null;}
     const now = new Date().toISOString();
     const sequence = (latestWatch(events)?.sequence ?? 0)+1;
-    const event = {id:crypto.randomUUID(), entryId:id, episodeId:episode?.id ?? null, seasonNumber:episode?.seasonNumber ?? null, episodeNumber:episode?.number ?? null, watchedAt:now, sequence, previousStatus:entry.status, previousCompletedAt:entry.completedAt ?? null};
+    // Moving a corrected cursor through an already recorded episode never duplicates history.
+    if(episode&&validPosition(entry.trackingPosition)&&events.some(e=>e.episodeId===episode.id)){
+      await db.table('entries').update(id,{trackingPosition:{season:episode.seasonNumber,episode:episode.number},status:'watching',updatedAt:now});return null;
+    }
+    const event = {id:crypto.randomUUID(), entryId:id, episodeId:episode?.id ?? null, seasonNumber:episode?.seasonNumber ?? null, episodeNumber:episode?.number ?? null, watchedAt:now, sequence, previousStatus:entry.status, previousCompletedAt:entry.completedAt ?? null,...(episode&&validPosition(entry.trackingPosition)?{previousPosition:entry.trackingPosition}:{})};
     await db.table('viewingEvents').add(event);
-    await db.table('entries').update(id,{status:entry.type==='movie'?'completed':'watching',completedAt:entry.type==='movie'?now:entry.completedAt??null,updatedAt:now});
+    await db.table('entries').update(id,{status:entry.type==='movie'?'completed':'watching',completedAt:entry.type==='movie'?now:entry.completedAt??null,...(episode&&validPosition(entry.trackingPosition)?{trackingPosition:{season:episode.seasonNumber,episode:episode.number}}:{}),updatedAt:now});
     return event.id;
   });
 }
@@ -81,6 +88,6 @@ export async function undoLatestWatch(db, id, eventId) {
     await db.table('viewingEvents').delete(eventId);
     const expectedStatus=entry.type==='movie'?'completed':'watching';
     const restoreStatus=entry.status===expectedStatus;
-    await db.table('entries').update(id,{...(restoreStatus?{status:latest.previousStatus,completedAt:latest.previousCompletedAt}:{}),updatedAt:new Date().toISOString()});
+    await db.table('entries').update(id,{...(restoreStatus?{status:latest.previousStatus,completedAt:latest.previousCompletedAt}:{}),...(latest.previousPosition&&entry.trackingPosition?.season===latest.seasonNumber&&entry.trackingPosition?.episode===latest.episodeNumber?{trackingPosition:latest.previousPosition}:{}),updatedAt:new Date().toISOString()});
   });
 }

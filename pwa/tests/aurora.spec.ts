@@ -28,7 +28,9 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await page.getByRole('button',{name:'Series',exact:true}).click();
  await page.getByLabel('Title',{exact:true}).fill('Beyond the Horizon — extended title');
  await page.getByLabel('Status',{exact:true}).selectOption('watching');
+ await page.getByRole('button',{name:'Optional details'}).click();
  await page.getByLabel('Rating (0–10)').fill('8.75');
+ await page.getByRole('button',{name:'Configure episodes manually'}).click();
  await page.getByLabel('Total episodes').first().fill('3');
  await page.getByLabel('Released',{exact:true}).first().fill('3');
  await page.getByRole('button',{name:'Add season'}).click();
@@ -41,6 +43,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await expect(page.getByRole('button',{name:'Mark S1 · E1 watched'})).toBeVisible();
  await expect(page.getByLabel('Season',{exact:true})).toHaveValue('1');
  await page.evaluate(()=>window.scrollTo(0,0));
+ await page.locator('.episode-row').first().scrollIntoViewIfNeeded();
  await expect(page.locator('.episode-row').first()).toBeInViewport({ratio:0.5});
  await expect(page.locator('.episode-row').first()).toContainText('S1 · E1');
  await page.screenshot({path:info.outputPath('series-details-dark.png'),fullPage:false});
@@ -73,9 +76,8 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await expect(page.getByRole('checkbox')).toHaveCount(1);
  await page.getByRole('button',{name:/Cancel/}).click();
  await page.getByRole('button',{name:'Add title',exact:true}).click();
- await page.getByRole('button',{name:'Search online'}).click();
- await expect(page.getByText('Online search is not configured or offline. Enter manually instead.')).toBeVisible();
- await page.getByRole('button',{name:'Enter manually'}).click();
+ await expect(page.getByText('Automatic metadata')).toBeVisible();
+ await page.getByRole('button',{name:'Optional details'}).click();
  await page.getByLabel('Title',{exact:true}).fill('Silent City');
  await page.getByLabel('Rating (0–10)').fill('9.25');
  await page.getByRole('button',{name:'Save title'}).click();

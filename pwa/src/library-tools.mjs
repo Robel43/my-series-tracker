@@ -1,3 +1,4 @@
+import {atOrBefore,validPosition} from './progress.mjs';
 // Local-only library operations. No original source records or dated watch history are rewritten.
 const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 export const validDateKey=value=>{
@@ -18,9 +19,10 @@ export const dateLabel=(value,options={day:'numeric',month:'short',year:'numeric
   const d=validDateKey(value)?new Date(value+'T12:00:00'):new Date(value);
   return Number.isFinite(+d)?d.toLocaleDateString(undefined,options):'Unknown';
 };
-export function progressOf(episodes,events){
+/** @param {any[]} episodes @param {any[]} events @param {{season:number,episode:number}|null} [position] */
+export function progressOf(episodes,events,position=null){
   const ids=new Set(events.map(e=>e.episodeId));
-  return {watched:episodes.filter(e=>e.watchedBeforeTracking===true||ids.has(e.id)).length,total:episodes.length};
+  return {watched:episodes.filter(e=>validPosition(position)?atOrBefore(e,position):e.watchedBeforeTracking===true||ids.has(e.id)).length,total:episodes.length};
 }
 export function releaseItems(titles,episodes){
   const ids=new Map(titles.map(t=>[t.id,t]));
@@ -56,9 +58,10 @@ export function calendarFile(items){
   return lines.map(line=>{let out='',part='',bytes=0;for(const ch of line){const n=encoder.encode(ch).length;if(bytes+n>75){out+=part+'\r\n';part=' ';bytes=1;}part+=ch;bytes+=n;}return out+part}).join('\r\n')+'\r\n';
 }
 export function validateExtra(input){
+  if(input.trackingPosition!==undefined&&!validPosition(input.trackingPosition))throw Error('Invalid season or episode.');
   if(input.runtimeMinutes!=null&&!integer(input.runtimeMinutes,1,1440))throw Error('Runtime must be between 1 and 1440 minutes.');
   if(input.premiereDate!=null&&!validDateKey(input.premiereDate))throw Error('Choose a valid premiere date.');
-  if(input.metadataId!=null&&(!integer(input.metadataId,1,1e9)||!['tvmaze','tmdb'].includes(input.metadataProvider??'tmdb')))throw Error('Invalid metadata source.');
+  if(input.metadataId!=null&&(!integer(input.metadataId,1,999999999999)||!['tvmaze','tmdb','wikidata'].includes(input.metadataProvider??'tmdb')))throw Error('Invalid metadata source.');
   if(input.episodeMetadata!==undefined){if(!Array.isArray(input.episodeMetadata)||input.episodeMetadata.length>5000)throw Error('Invalid episode metadata.');const seen=new Set();for(const e of input.episodeMetadata){const key=e?.season+':'+e?.number;if(!integer(e?.season,1,100)||!integer(e?.number,1,500)||e.airDate!=null&&!validDateKey(e.airDate)||typeof e.name!=='string'||e.name.length>240||seen.has(key))throw Error('Invalid episode metadata.');seen.add(key);}}
   if(input.nextReleaseDate!=null&&!validDateKey(input.nextReleaseDate))throw Error('Choose a valid release date.');
   for(const art of [input.coverArt,input.backdropArt])if(art!==undefined&&art!==null&&(typeof art!=='string'||art.length>4*1024*1024||!/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(art)))throw Error('Choose a PNG, JPEG, WebP or GIF under 3 MB.');
@@ -66,7 +69,9 @@ export function validateExtra(input){
   if(input.collectionIds!==undefined&&(!Array.isArray(input.collectionIds)||input.collectionIds.some(id=>typeof id!=='string')))throw Error('Invalid collection.');
 }
 export function extraFields(input){
-  const out={};for(const k of ['runtimeMinutes','premiereDate','nextReleaseDate','coverArt','backdropArt','tags','collectionIds'])if(input[k]!==undefined)out[k]=input[k];
+  const out={};for(const k of ['runtimeMinutes','premiereDate','nextReleaseDate','coverArt','backdropArt','tags','collectionIds','trackingPosition'])if(input[k]!==undefined)out[k]=input[k];
+  if(input.coverArt!==undefined){out.providerCover=false;out.providerPosterPath=null;}
+  if(input.backdropArt!==undefined){out.providerBackdrop=false;out.providerBackdropPath=null;}
   if(input.metadataId!=null){out.metadataId=input.metadataId;out.metadataProvider=input.metadataProvider??'tmdb';}
   return out;
 }
@@ -126,7 +131,7 @@ export async function editLibraryTitle(db,id,input,validateManual){
         }
       }
     }
-    await db.table('entries').update(id,{title:input.title.trim(),status:input.status,rating:input.rating??null,notes:input.notes?.trim()??'',platform:input.platform?.trim()??'',...extraFields(input),...(entry.type==='series'&&input.seasons?{progressOrigin:entry.legacyProgress?'confirmed-imported-structure':'explicit-tracking'}:{}),updatedAt:new Date().toISOString()});
+    await db.table('entries').update(id,{title:input.title.trim(),status:input.status,rating:input.rating===undefined?entry.rating:input.rating,notes:input.notes===undefined?entry.notes:input.notes.trim(),platform:input.platform===undefined?entry.platform:input.platform.trim(),...extraFields(input),...(entry.title!==input.title.trim()?{metadataId:null,metadataProvider:null,metadataRetryAt:0,metadataState:null,providerPosterPath:null,providerBackdropPath:null}:{}),...(entry.type==='series'&&input.seasons?{progressOrigin:entry.legacyProgress?'confirmed-imported-structure':'explicit-tracking'}:{}),updatedAt:new Date().toISOString()});
     return id;
   });
 }
@@ -138,7 +143,7 @@ export async function updateEpisodeRelease(db,entryId,id,{airDate,released}){
   return db.transaction('rw',db.table('entries'),db.table('episodes'),db.table('viewingEvents'),async()=>{
     const entry=await db.table('entries').get(entryId),episode=await db.table('episodes').get(id);
     if(!entry||entry.deletedAt||episode?.entryId!==entryId)throw Error('Episode not found.');
-    const watched=episode.watchedBeforeTracking||(await db.table('viewingEvents').where('episodeId').equals(id).count())>0;
+    const watched=atOrBefore(episode,entry.trackingPosition)||episode.watchedBeforeTracking||(await db.table('viewingEvents').where('episodeId').equals(id).count())>0;
     if(watched&&(!released||airDate&&airDate>dayKey()))throw Error('A watched episode must remain released.');
     await db.table('episodes').update(id,{released,airDate,providerAirDate:null});
     await db.table('entries').update(entryId,{updatedAt:new Date().toISOString()});

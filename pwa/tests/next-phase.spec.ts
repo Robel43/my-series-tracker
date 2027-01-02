@@ -20,9 +20,10 @@ test('approved calendar, insights, edit and confirmed imported progress work in 
   await page.getByLabel('New collection').fill('Weekend');await page.getByRole('button',{name:'Add',exact:true}).click();await expect(page.getByRole('button',{name:/Weekend/})).toBeVisible();
   await page.getByRole('navigation').getByRole('button',{name:'Home'}).click();await expect(page.locator('.feature.chosen')).toContainText('Test series');
   await page.getByRole('button',{name:'Set up episode tracking'}).click();await page.getByRole('button',{name:'Set up episode tracking'}).click();
-  await page.getByLabel('Confirm season structure and earlier watched episodes').check();
+  await page.getByRole('button',{name:'Optional details'}).click();
+  await page.getByRole('button',{name:'Configure episodes manually'}).click();
   await page.getByLabel('Total episodes').fill('5');await page.getByLabel('Released',{exact:true}).fill('4');await page.getByLabel('Previously watched').fill('2');
-  await page.getByRole('button',{name:'Optional details'}).click();await page.getByLabel('Typical episode (min)').fill('45');await page.getByLabel('Weekend',{exact:true}).check();
+  await page.getByLabel('Runtime (min)').fill('45');await page.getByLabel('Weekend',{exact:true}).check();
   await page.getByRole('button',{name:'Save changes'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E3 watched'})).toBeVisible();
   await page.getByRole('button',{name:'Mark S1 · E3 watched'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E4 watched'})).toBeVisible();
   await page.getByRole('button',{name:'Edit release S1 · E5'}).click();await page.getByLabel('Confirmed date').fill('2099-12-01');await page.getByRole('button',{name:'Save release'}).click();

@@ -6,7 +6,7 @@ const mime:Record<string,string>={'.html':'text/html','.js':'application/javascr
 test('series lookup fills artwork, dates and episodes and keeps personal info on refresh',async({page},info)=>{
  const root=resolve('dist'),poster=await readFile(resolve(root,'seriestracker-pink-192.png'));
  const url='https://static.tvmaze.com/uploads/images/medium_portrait/1/123.png';
- const show={id:42,name:'Test Galaxy',premiered:'2020-01-01',image:{medium:url},genres:['Drama'],averageRuntime:43};
+ const show={id:42,name:'Test Galaxy',premiered:'2020-01-01',image:{medium:url},genres:['Drama'],averageRuntime:43,summary:'<p>A short voyage through the galaxy.</p>'};
  const payload=(resource:string|null)=>resource==='search'?[{show}]:resource==='show'?show:resource==='seasons'?[{number:1,episodeOrder:3},{number:2,episodeOrder:1}]:resource==='episodes'?[{season:1,number:1,name:'Pilot',airdate:'2020-01-01'},{season:1,number:2,name:'Chapter two',airdate:'2020-01-02'},{season:1,number:3,name:'Future',airdate:'2099-01-01'}]:[];
  const server=createServer(async(req,res)=>{
   const path=new URL(req.url!,'http://localhost').pathname;
@@ -22,14 +22,26 @@ test('series lookup fills artwork, dates and episodes and keeps personal info on
  try{
   await page.setViewportSize({width:360,height:800});await page.goto(origin+'/#home');
   await page.getByRole('button',{name:'Add title',exact:true}).first().click();await page.getByRole('button',{name:'Series',exact:true}).click();await page.getByLabel('Title',{exact:true}).fill('Test Galaxy');
-  await page.getByRole('button',{name:'Find artwork & series details'}).click();await expect(page.getByRole('button',{name:/Test Galaxy/})).toBeVisible();
-  await page.screenshot({path:info.outputPath('metadata-search-dark.png')});await page.getByRole('button',{name:/Test Galaxy/}).click();await expect(page.getByRole('button',{name:'Use details'})).toBeVisible();await expect(page.locator('.match-metrics')).toContainText('4');
-  await page.screenshot({path:info.outputPath('metadata-preview-dark.png')});await page.getByRole('button',{name:'Use details'}).click();await expect(page.getByRole('img',{name:'Selected artwork'})).toBeVisible();await expect(page.getByLabel('First aired')).toHaveValue('2020-01-01');await expect(page.getByLabel('Next release')).toHaveValue('2099-01-01');
-  await page.getByRole('button',{name:/Review counts/}).click();await expect(page.getByLabel('Total episodes').first()).toHaveValue('3');await expect(page.getByLabel('Total episodes').nth(1)).toHaveValue('1');
-  await page.getByLabel('Rating (0–10)').fill('8.75');await page.getByLabel('Status',{exact:true}).selectOption('watching');await page.getByLabel('Notes',{exact:true}).fill('Personal note');
-  await page.getByRole('button',{name:'Save title'}).click();await expect(page.getByRole('heading',{name:'Test Galaxy'})).toBeVisible();await expect(page.locator('.episode-row').first()).toContainText('Pilot');await page.getByRole('button',{name:'Mark S1 · E1 watched'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E2 watched'})).toBeVisible();
-  await page.getByRole('button',{name:'Edit',exact:true}).click();await page.getByRole('button',{name:'Refresh series details'}).click();await page.getByRole('button',{name:/Test Galaxy/}).click();await page.getByRole('button',{name:'Use details'}).click();await expect(page.getByLabel('Rating (0–10)')).toBeVisible();await expect(page.getByLabel('Rating (0–10)')).toHaveValue('8.75');await expect(page.getByLabel('Notes',{exact:true})).toHaveValue('Personal note');
-  await page.getByRole('button',{name:'Save changes'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E2 watched'})).toBeVisible();
+  await expect(page.getByText('Automatic metadata')).toBeVisible();
+  await expect(page.locator('form input[required]')).toHaveCount(0);
+  await page.getByLabel('Status',{exact:true}).selectOption('watching');
+  await page.getByRole('button',{name:'Optional details'}).click();await page.getByLabel('Rating (0–10)').fill('8.75');await page.getByLabel('Notes',{exact:true}).fill('Personal note');
+  await page.getByRole('button',{name:'Save title'}).click();
+  await expect(page.getByRole('heading',{name:'Test Galaxy'})).toBeVisible();
+  await expect(page.locator('.episode-row').first()).toContainText('Pilot');
+  await expect(page.locator('.detail-identity .art img')).toHaveAttribute('src',/^data:image\/jpeg;base64,/);
+  await expect(page.getByText('A short voyage through the galaxy.',{exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Use details'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Mark S1 · E1 watched'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E2 watched'})).toBeVisible();
+  await page.getByRole('button',{name:/Last watched S1 · E1/}).click();
+  await page.getByLabel('Last watched episode',{exact:true}).fill('0');
+  await page.getByRole('button',{name:'Save progress'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E1 watched'})).toBeVisible();
+  await page.getByRole('button',{name:'Mark S1 · E1 watched'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E2 watched'})).toBeVisible();
+  await page.getByRole('tab',{name:'Watch History'}).click();await expect(page.locator('.history-row')).toHaveCount(1);
+  await page.getByRole('tab',{name:'Info'}).click();await expect(page.getByTestId('rating-display')).toHaveText('8.75/10');await expect(page.getByText('Personal note',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Change match'}).click();await page.getByRole('button',{name:'Search',exact:true}).click();await page.getByRole('button',{name:/Test Galaxy/}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('tab',{name:'Episodes'}).click();await expect(page.getByRole('button',{name:'Mark S1 · E2 watched'})).toBeVisible();
   await page.getByRole('button',{name:'Light mode'}).click();await page.waitForTimeout(350);await page.screenshot({path:info.outputPath('metadata-details-light.png')});await page.getByRole('navigation').getByRole('button',{name:'Home'}).click();await expect(page.locator('.deck-poster.front .art img')).toHaveAttribute('src',/^data:image\/jpeg;base64,/);await page.screenshot({path:info.outputPath('metadata-home-light.png')});
   for(const width of [320,390,768]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)}
   expect(errors).toEqual([]);

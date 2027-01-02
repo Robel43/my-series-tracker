@@ -1,9 +1,14 @@
-// TVmaze public API: explicit queries only; adapted source metadata CC BY-SA.
+// TVmaze public API: automatic title metadata, adapted data CC BY-SA.
 // No saved library, rating, notes or progress are transmitted.
 import {validDateKey,dayKey} from './library-tools.mjs';
 const int=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const str=(x,max=300)=>typeof x==='string'?x.trim().slice(0,max):'';
 const date=x=>validDateKey(x)?x:null;
+export function shortDescription(x,max=240){
+ const plain=String(x??'').replace(/<[^>]*>/g,' ').replace(/&(?:amp|quot|apos|lt|gt|nbsp|#39);/g,m=>({'&amp;':'&','&quot;':'"','&apos;':"'",'&#39;':"'",'&lt;':'<','&gt;':'>','&nbsp;':' '})[m]??' ').replace(/\s+/g,' ').trim();
+ if(plain.length<=max)return plain;
+ const cut=plain.slice(0,max-1);return cut.slice(0,Math.max(cut.lastIndexOf(' '),max-35))+'…';
+}
 export const imagePath=value=>{
   try{const u=new URL(value);return u.origin==='https://static.tvmaze.com'&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/uploads\/images\/(?:medium_portrait|medium_landscape|original_untouched|medium_untouched)\/\d{1,7}\/\d{1,12}\.(?:jpg|jpeg|png|webp)$/i.test(u.pathname)?u.pathname:null}catch{return null}
 };
@@ -27,7 +32,7 @@ export function normalizeSeries(show,seasonList,episodeList,images=[],today=dayK
   for(const s of rows){if(s.number!==contiguous.length+1||!s.count||s.count+contiguous.reduce((n,x)=>n+x.count,0)>5000){partial=true;break}contiguous.push({...s,episodes:s.episodes.sort((a,b)=>a.number-b.number)});}
   const upcoming=contiguous.flatMap(s=>s.episodes).map(e=>e.airDate).filter(d=>d&&d>=today).sort()[0]??null;
   const background=(Array.isArray(images)?images:[]).filter(x=>x?.type==='background').sort((a,b)=>Number(!!b.main)-Number(!!a.main)).map(x=>imagePath(x.resolutions?.original?.url)).find(Boolean)??null;
-  return {provider:'tvmaze',id:show.id,title:str(show.name),premiereDate:date(show.premiered),nextReleaseDate:upcoming,posterPath:poster(show),backdropPath:background,genres:(Array.isArray(show.genres)?show.genres:[]).map(x=>str(x,80)).filter(Boolean).slice(0,30),runtimeMinutes:int(show.averageRuntime,1,1440)?show.averageRuntime:int(show.runtime,1,1440)?show.runtime:null,seasons:contiguous,partial:partial||!contiguous.length,knownSeasons:rows.length,totalEpisodes:contiguous.reduce((n,s)=>n+s.count,0)};
+  return {provider:'tvmaze',id:show.id,title:str(show.name),premiereDate:date(show.premiered),nextReleaseDate:upcoming,posterPath:poster(show),backdropPath:background,genres:(Array.isArray(show.genres)?show.genres:[]).map(x=>str(x,80)).filter(Boolean).slice(0,30),description:shortDescription(show.summary), runtimeMinutes:int(show.averageRuntime,1,1440)?show.averageRuntime:int(show.runtime,1,1440)?show.runtime:null,seasons:contiguous,partial:partial||!contiguous.length,knownSeasons:rows.length,totalEpisodes:contiguous.reduce((n,s)=>n+s.count,0)};
 }
 async function fetchJson(resource,params={}){
   const query=new URLSearchParams({resource,...params});
@@ -37,8 +42,8 @@ async function fetchJson(resource,params={}){
   try{
     res=await fetch('./api/metadata/tvmaze?'+query,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'});
     if(res.status===404||!res.headers.get('content-type')?.includes('application/json'))throw Error('Local proxy unavailable');
-  }catch{res=await fetch('https://api.tvmaze.com'+direct,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'})}
-  if(!res.ok)throw Error(res.status===429?'TVmaze is busy. Wait a few seconds and try again.':'TVmaze is unavailable. Check your internet connection or enter manually.');
+  }catch(e){if(!import.meta.env?.DEV)throw e;res=await fetch('https://api.tvmaze.com'+direct,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'})}
+  if(!res.ok){const error=Error(res.status===429?'TVmaze is busy. Wait a few seconds and try again.':'TVmaze is unavailable.');error.status=res.status;throw error;}
   return res.json();
 }
 export async function searchSeries(query){
@@ -56,7 +61,7 @@ export async function loadSeries(id){
 export async function downloadArt(path,kind='poster'){
   if(!imageUrl(path))return null;
   const proxy='./api/metadata/tvmaze-artwork?'+new URLSearchParams({path});
-  let res;try{res=await fetch(proxy,{signal:AbortSignal.timeout(14000)});if(!res.ok||!res.headers.get('content-type')?.startsWith('image/'))throw Error('Proxy unavailable')}catch{res=await fetch(imageUrl(path),{signal:AbortSignal.timeout(14000),redirect:'error'})}
+  let res;try{res=await fetch(proxy,{signal:AbortSignal.timeout(14000)});if(!res.ok||!res.headers.get('content-type')?.startsWith('image/'))throw Error('Proxy unavailable')}catch(e){if(!import.meta.env?.DEV)throw e;res=await fetch(imageUrl(path),{signal:AbortSignal.timeout(14000),redirect:'error'})}
   if(!res.ok||!/^image\/(jpeg|png|webp)$/.test(res.headers.get('content-type')?.split(';')[0]||''))throw Error('Artwork unavailable');
   const blob=await res.blob();if(blob.size>8*1024*1024)throw Error('Artwork too large');
   const url=URL.createObjectURL(blob);
