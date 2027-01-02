@@ -389,3 +389,12 @@ progress::-webkit-progress-value {transition:width .7s cubic-bezier(.25,.65,.3,1
 @media(prefers-reduced-motion:reduce) {
  .deck-poster,progress::-webkit-progress-value {transition:none!important}
 }
+
+/* Review refinements: subtle selection control, crisp watched state, clean small art. */
+.page-library>.heading.controls>.outline {background:transparent;color:var(--muted);border:0;padding-inline:4px}
+.episode-row .episode-checked {color:var(--accent-fg)}
+.release-card .art:not(.has-art)>span {display:none}
+.release-card .art:not(.has-art)>svg {width:25px;height:25px}
+.poster-deck {z-index:1}
+.deck-poster {max-height:calc(100% - 7px)}
+.archive-feature .feature.chosen {margin-top:-6px;padding-top:15px}
