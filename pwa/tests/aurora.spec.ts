@@ -23,7 +23,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
   expect(await page.locator(".brand").evaluate(el=>el.getBoundingClientRect().right<=document.querySelector(".top-actions")!.getBoundingClientRect().left)).toBe(true);
  };
  await assertBrand();
- await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content","#07151d");
+ await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content","#171C16");
  await page.getByRole('button',{name:'Add title',exact:true}).first().click();
  await page.getByRole('button',{name:'Series',exact:true}).click();
  await page.getByLabel('Title',{exact:true}).fill('Beyond the Horizon — extended title');
@@ -39,7 +39,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await page.getByRole('button',{name:'Save title'}).click();
  await expect(page.getByRole('heading',{name:'Beyond the Horizon — extended title'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Mark S1 · E1 watched'})).toBeVisible();
- await expect(page.locator('.chips button').first()).toHaveText('Season 1');
+ await expect(page.getByLabel('Season',{exact:true})).toHaveValue('1');
  await page.evaluate(()=>window.scrollTo(0,0));
  await expect(page.locator('.episode-row').first()).toBeInViewport({ratio:0.5});
  await expect(page.locator('.episode-row').first()).toContainText('S1 · E1');
@@ -58,7 +58,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await expect(page.getByTestId('rating-display')).toHaveText('8.75/10');
  await page.getByRole('button',{name:'Light mode'}).click();
  await assertBrand();
- await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#f0f9fa');
+ await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#F7F5EB');
  await page.getByRole('tab',{name:'Episodes'}).click();
  await expect(page.getByRole('tab',{name:'Episodes'})).toHaveAttribute('aria-selected','true');
  await page.evaluate(()=>window.scrollTo(0,0));
@@ -85,6 +85,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
  await page.screenshot({path:info.outputPath('movie-details-light.png'),fullPage:false});
  await page.getByRole('navigation').getByRole('button',{name:'Library'}).click();
  await expect(page.getByRole('button',{name:'All',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'Open library search'}).click();
  expect(await page.locator('.search').evaluate(e=>getComputedStyle(e).flexDirection)).toBe('row');
  await page.screenshot({path:info.outputPath('grid-light.png'),fullPage:false});
  await page.getByLabel('Search library',{exact:true}).fill('Silent');

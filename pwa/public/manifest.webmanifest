@@ -6,8 +6,8 @@
   "start_url":"./",
   "scope":"./",
   "display":"standalone",
-  "background_color":"#07151d",
-  "theme_color":"#07151d",
+  "background_color":"#171C16",
+  "theme_color":"#171C16",
   "icons":[
     {"src":"./seriestracker-pink-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
     {"src":"./seriestracker-pink-512.png","sizes":"512x512","type":"image/png","purpose":"any"},

@@ -1,6 +1,6 @@
-# SeriesTracker PWA — Midnight Aurora development preview
+# SeriesTracker PWA — Olive Archive Beta
 
-Standalone, offline-first React + TypeScript + Dexie app next to the unchanged legacy Android application. The isolated foundation branch remains available. This preview implements the next Midnight Aurora tracker slice, aligned to the approved Home, Library, Details, Calendar, Insights and Add boards. It is **not a production release**.
+Standalone, offline-first React + TypeScript + Dexie app next to the unchanged legacy Android application. The isolated foundation branch remains available. This Beta uses the approved Olive Archive Home, Library and Details designs in both light and dark themes. The rest of the app uses the same palette, typography and component system. It is **not a production release**.
 
 ## Run locally
 
@@ -24,10 +24,10 @@ The static output is `pwa/dist/`. For a future **separate** Pages Beta, root `pw
 - Home and Library, including all status filters, Add, search, list/grid, selection mode and real local tracking for manually configured series.
 - Movie Details, series Details, exact 0–10 rating editing, and dated watch history. Undo only the latest event per title; database revalidates this in a transaction.
 - Add Movie / Series: variable per-season episode counts and confirmed released counts. Unknown release dates are never generated. No future episode is marked watched; the displayed next-episode identity is validated on save.
-- Both themes use Midnight Aurora colors, high-contrast text, 16–17px primary titles and 14px secondary episode/grid text, 44px minimum button targets, and reduced-motion support. Real cover art from valid embedded source images is retained; missing art uses a deliberate placeholder, not fictional posters.
+- Both themes use Olive Archive colors, editorial serif headings, readable sans-serif supporting text, compact controls, and reduced-motion support. Home uses a selectable, swipeable poster stack; Library defaults to the portrait grid; Details uses overlapping artwork and linear progress. Real cover art from valid embedded source images is retained; missing art uses a deliberate placeholder, not fictional posters.
 - Artwork-led Home and Library, compact cards and detail layouts, calendar month navigation with confirmed dates and ICS export, daily viewing chart, genre shares and monthly statistics based on actual dated records. Runtime is estimated only when explicitly supplied; unknown values remain blank.
 - Edit titles, add seasons or increase episode counts without deleting IDs/history, set episode release dates and confirmed released state, add local artwork, optional runtime/tags and manage collection membership. Confirm imported earlier watched episodes explicitly; they appear in progress but never as invented dated watch events.
-- More supports creation/renaming of collections (including unresolved imported names), full snapshot export and empty-library-only restore with referential validation. The approved pink brand and theme palettes remain unchanged. See [design direction](DESIGN_DIRECTION.md).
+- More supports creation/renaming of collections (including unresolved imported names), full snapshot export and empty-library-only restore with referential validation. The approved pink logo remains unchanged; Olive Archive replaces the Midnight Aurora theme. See [design direction](DESIGN_DIRECTION.md).
 
 ## Online-search integration
 
@@ -45,7 +45,7 @@ Legacy series summary counts remain intact and separate from real watch events. 
 
 ## Branding
 
-The approved hot-pink filmstrip mark is used in the app header, favicon and install manifest. Standard PNG icons retain their transparent background; the maskable and Apple touch icon use the existing Midnight Aurora dark background with protective padding for launcher masks. The old icon URLs remain valid as compatibility aliases. The manifest ID, start URL, scope and IndexedDB are unchanged. App-store or launcher icon refresh timing is controlled by the browser/OS. Do not uninstall the PWA or clear storage just to refresh the icon.
+The approved hot-pink filmstrip mark is used in the app header, favicon and install manifest. Standard PNG icons retain their transparent background; the maskable and Apple touch icon use the existing dark icon background (retained for compatibility) with protective padding for launcher masks. The old icon URLs remain valid as compatibility aliases. The manifest ID, start URL, scope and IndexedDB are unchanged. App-store or launcher icon refresh timing is controlled by the browser/OS. Do not uninstall the PWA or clear storage just to refresh the icon.
 
 ## Offline and releases
 
@@ -53,7 +53,7 @@ The generated service worker precaches content-hashed assets and installs atomic
 
 ## Acceptance
 
-The foundation's original Chromium/Firefox/WebKit matrix completed at [run 52515393915](https://github.com/Robel43/my-series-tracker/actions/runs/52515393915). This preview adds tracker and mocked TMDB tests plus phone-sized browser flow checks. Browser screenshots use synthetic titles and no personal data. Local unit tests and build must pass; remote browser matrix is the gate when browser binaries are unavailable locally. The isolated acceptance branch runs the same checks before advancing the Beta preview branch. Do not deploy to production until tests and remaining product requirements are complete.
+The foundation's original Chromium/Firefox/WebKit matrix completed at [run 52515393915](https://github.com/Robel43/my-series-tracker/actions/runs/52515393915). This Beta adds tracker, metadata and phone-sized browser flow checks, including poster selection, theme persistence and library view selection. Browser screenshots use synthetic titles and no personal data. Local unit tests and build must pass; remote browser matrix is the gate when browser binaries are unavailable locally. The isolated acceptance branch runs the same checks before advancing the Beta preview branch. Do not deploy to production until tests and remaining product requirements are complete.
 
 ### Series metadata autofill (TVmaze; no API key)
 

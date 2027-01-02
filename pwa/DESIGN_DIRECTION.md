@@ -1,11 +1,11 @@
-# SeriesTracker 2.0 — Midnight Aurora (design decision)
+# SeriesTracker 2.0 — Olive Archive (approved design decision)
 
-The owner selected concept C, Midnight Aurora, with the refinements below. Approval applies to the visual direction. The owner approved the refined screens and requested five corrections before expanding implementation.
+On January 2, 2027 the owner selected concept C, **Olive Archive**, replacing Midnight Aurora. Approved board: dark and light Home, Library and Series Details. The existing pink filmstrip brand and all local data remain unchanged. The following functional acceptance requirements remain in force.
 
 ## Visual system
 
-- Deep blue-black/navy surfaces with cyan-teal highlights in dark mode; frost/light backgrounds and deep teal accents in light mode.
-- Preserve the distinctive subtle aurora header, restrained highlights, rounded surfaces and legible sans-serif text. Keep the appearance distinct from BirrTrack.
+- Dark: black olive #171C16, moss #242D22, soft lime #CEDC91 and ivory #F7F3E8. Light: ivory #F7F5EB, oatmeal #EEEBDD, deep olive #536A35 and dark text #293429.
+- Editorial serif titles and sans-serif supporting text; restrained borders, compact controls, simple navigation. Home uses a selectable three-position poster stack with smooth natural motion and swipe/side-poster selection. Library defaults to a two-column portrait poster grid; list view remains available. Details uses an overlapping poster and fading backdrop with linear episode progress, a precise next-episode action, and Episodes / History / Info tabs. All additional pages inherit the same visual system.
 - Keep action areas large, consistent spacing, uncluttered screens, accessible contrast, and smooth natural-paced motion with reduced-motion support.
 - Retain the five main destinations: Home, Library, Calendar, Insights, More. There is no streaming or player functionality.
 
@@ -13,7 +13,7 @@ The owner selected concept C, Midnight Aurora, with the refinements below. Appro
 
 - The next watched action is computed from the next unwatched **released** episode; text and action must reference that exact same episode. If no released episode remains, show Caught up rather than advancing onto future episodes. Use an explicit mark-watched label and icon, never imply playback.
 - Add title is clearly visible on both Home and Library.
-- Library search and All filter are always available; other status filters include Watching, Plan, On hold, Caught up, Completed, Dropped, with the rest reachable on small screens. The compact list and poster grid are equivalent views of the same filtered data.
+- Library search (via header icon) and All filter are always available; other status filters include Watching, Plan, On hold, Caught up, Completed, Dropped, with the rest reachable on small screens. The compact list and poster grid are equivalent views of the same filtered data.
 - Selection checkboxes appear only in selection mode, entered by tapping Select or long-pressing an entry; keyboard accessible selection must also be available. Normal rows use their space for title and progress.
 - Missing title artwork uses a consistent, neutral title placeholder. Do not fetch or fake artwork offline.
 
@@ -32,7 +32,7 @@ The owner selected concept C, Midnight Aurora, with the refinements below. Appro
 
 ## Review gates
 
-The revised dark/light boards are concepts, not functional UI. Dummy titles and numbers are illustrative. The owner approved the revised boards. Initial working screens remain a development preview pending phone-size acceptance. Foundation data migration runs separately, and no production deployment is authorized.
+The approved dark/light board contains illustrative titles, numbers and artwork. The implementation displays actual local records, artwork and metadata; absent episode thumbnails or backdrops use neutral fallbacks. This Beta remains pending phone-size acceptance and not a production release. Foundation data migration runs separately, and no production deployment is authorized.
 
 ## Pre-build acceptance corrections
 
