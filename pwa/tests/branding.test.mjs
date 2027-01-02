@@ -21,3 +21,14 @@ test('approved brand manifest preserves installed PWA identity and valid icon di
     assert.deepEqual(readFileSync('public/icon-'+size+'.png'),readFileSync('public/seriestracker-pink-'+size+'.png'));
   }
 });
+
+test('approved TMDB logo is bundled unchanged and credited locally rather than hotlinked',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {createHash}=await import('node:crypto');
+ const logo=readFileSync(new URL('../public/tmdb-attribution.svg',import.meta.url));
+ assert.equal(createHash('sha1').update(logo).digest('hex'),'d6f7f0323283bf92471217d16e517181ff203cbf');
+ const source=readFileSync(new URL('../src/main.tsx',import.meta.url),'utf8');
+ assert.match(source,/src="\.\/tmdb-attribution\.svg"/);
+ assert.match(source,/Travis Bell · CC BY-SA 4\.0/);
+ assert.match(source,/This product uses the TMDB API but is not endorsed or certified by TMDB/);
+});
