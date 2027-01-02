@@ -18,7 +18,7 @@ test('Olive Archive poster deck cycles across a large library; grid, details and
  const nav=(name:string)=>page.getByRole('navigation').getByRole('button',{name,exact:true}).click();
  try{
   await page.setViewportSize({width:390,height:844});await page.goto(origin+'/#more');
-  const records=['First Signal','Northern Line','Wild Atlas','The Quiet City','After the Rain'].map(title=>({title,type:'series',status:'watching',platform:'QA',rating:8.75,notes:'Preserved',totalSeasons:2,currentSeason:1,currentEpisode:2,episodesPerSeason:8}));
+  const records=['First Signal','Northern Line','Wild Atlas','The Quiet City','After the Rain'].map(title=>({title,type:'series',status:'watching',platform:'QA',rating:8.75,notes:'Preserved',dateAdded:'2020-01-01T12:00:00Z',totalSeasons:2,currentSeason:1,currentEpisode:2,episodesPerSeason:8}));
   const backup={version:4,platforms:[{name:'QA'}],entries:records};
   await page.locator('#backup-file').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
   await page.getByRole('button',{name:'Confirm migration'}).click();
