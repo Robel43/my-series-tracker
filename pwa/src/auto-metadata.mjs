@@ -50,7 +50,11 @@ export async function applyMetadata(db,original,meta,art={},now=Date.now()){
  return db.transaction('rw',db.table('entries'),db.table('seasons'),db.table('episodes'),db.table('viewingEvents'),async()=>{
   const table=db.table('entries'),entry=await table.get(original.id);
   if(!entry||entry.deletedAt||entry.title!==original.title||entry.type!==original.type||entry.metadataId!==original.metadataId||entry.metadataProvider!==original.metadataProvider)return false;
-  const patch={metadataProvider:meta.provider,metadataId:meta.id,metadataState:'synced',metadataCheckedAt:now,metadataRetryAt:now+(entry.status==='watching'?DAY:7*DAY)};
+  const duplicate=(await table.toArray()).find(t=>t.id!==entry.id&&!t.deletedAt&&t.type===entry.type&&t.metadataProvider===meta.provider&&t.metadataId===meta.id);
+  const patch={metadataDuplicateOf:duplicate&&!entry.separateVersion?duplicate.id:null,metadataProvider:meta.provider,metadataId:meta.id,metadataState:'synced',metadataCheckedAt:now,metadataRetryAt:now+(entry.status==='watching'?DAY:7*DAY)};
+  if(entry.type==='series'&&Array.isArray(meta.announcedSeasons))patch.providerAnnouncedSeasons=meta.announcedSeasons.filter(s=>Number.isInteger(s.number)&&s.number>=1&&s.number<=100).map(s=>({number:s.number,premiereDate:validDateKey(s.premiereDate)?s.premiereDate:null})).slice(0,100);
+  if(entry.type==='series'&&typeof meta.seriesStatus==='string'&&meta.seriesStatus)patch.providerSeriesStatus=meta.seriesStatus.slice(0,80);
+  if(typeof meta.franchise==='string'&&meta.franchise&&(!entry.franchise||entry.franchise===entry.providerFranchise)){patch.franchise=meta.franchise.slice(0,120);patch.providerFranchise=patch.franchise;}
   const description=shortDescription(meta.description);if(description)patch.description=description;
   if(meta.runtimeMinutes>0&&meta.runtimeMinutes<=1440&&!entry.runtimeMinutes)patch.runtimeMinutes=meta.runtimeMinutes;
   if(validDateKey(meta.premiereDate)&&(!entry.premiereDate||entry.premiereDate===entry.providerPremiereDate)){patch.premiereDate=meta.premiereDate;patch.providerPremiereDate=meta.premiereDate}
@@ -105,7 +109,7 @@ export async function refreshMetadata(db,id,forcedMatch=null,{now=Date.now(),sea
  if(!forcedMatch){const claimed=await db.transaction('rw',table,async()=>{const e=await table.get(id);if(!e||!nextSyncAt(e,now))return false;await table.update(id,{metadataRetryAt:now+2*60*1000});return true});if(!claimed)return false}
  try{
   let match=forcedMatch;
-  if(!match&&isBound(original))match={provider:original.metadataProvider,id:original.metadataId};
+  if(!match&&isBound(original)){match={provider:original.metadataProvider,id:original.metadataId};if(original.type==='movie'&&original.metadataProvider==='wikidata'&&search===searchMatches){try{const candidates=await searchMatches('movie',original.title);const preferred=chooseMatch(original.title,candidates.filter(c=>c.provider==='tmdb'),original.premiereDate?.slice(0,4));if(preferred)match=preferred}catch{}}}
   if(!match){
    const matches=await search(original.type,original.title);
    match=chooseMatch(original.title,matches,original.premiereDate?.slice(0,4)??null);
@@ -114,8 +118,8 @@ export async function refreshMetadata(db,id,forcedMatch=null,{now=Date.now(),sea
   const meta=await load(original.type,match);
   if(meta.id!==match.id||meta.provider!==match.provider)throw Error('Unexpected metadata match');
   const wantsCover=meta.posterPath&&(!hasArtwork(original.coverArt)||original.providerCover&&original.providerPosterPath!==meta.posterPath);
-  const wantsBackdrop=meta.provider==='tvmaze'&&meta.backdropPath&&(!hasArtwork(original.backdropArt)||original.providerBackdrop&&original.providerBackdropPath!==meta.backdropPath);
-  const [cover,backdrop]=await Promise.allSettled([wantsCover?(meta.provider==='tvmaze'?seriesArt(meta.posterPath):poster(meta.provider,meta.posterPath)):null,wantsBackdrop?seriesArt(meta.backdropPath,'backdrop'):null]);
+  const wantsBackdrop=['tvmaze','tmdb'].includes(meta.provider)&&meta.backdropPath&&(!hasArtwork(original.backdropArt)||original.providerBackdrop&&original.providerBackdropPath!==meta.backdropPath);
+  const [cover,backdrop]=await Promise.allSettled([wantsCover?(meta.provider==='tvmaze'?seriesArt(meta.posterPath):poster(meta.provider,meta.posterPath)):null,wantsBackdrop?(meta.provider==='tvmaze'?seriesArt(meta.backdropPath,'backdrop'):poster(meta.provider,meta.backdropPath)):null]);
   const ok=await applyMetadata(db,original,meta,{coverArt:cover.status==='fulfilled'?cover.value:null,backdropArt:backdrop.status==='fulfilled'?backdrop.value:null},now);
   if(ok&&(cover.status==='rejected'||backdrop.status==='rejected'))await table.update(id,{metadataRetryAt:now+HOUR});return ok;
  }catch(e){

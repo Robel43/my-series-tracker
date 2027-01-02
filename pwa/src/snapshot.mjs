@@ -17,6 +17,8 @@ export function inspectSnapshot(text){
   const statuses=['plan_to_watch','watching','completed','dropped','on_hold'];
   for(const t of tables.entries){
     if(typeof t.title!=='string'||!t.title.trim()||!['series','movie'].includes(t.type)||!statuses.includes(t.status))fail('title');
+    if(t.watchCycle!=null&&(!Number.isInteger(t.watchCycle)||t.watchCycle<0||t.watchCycle>10000))fail('viewing session');
+    if(t.watchCycle>0&&t.type==='series'&&!validPosition(t.trackingPosition))fail('rewatch progress');
     if(t.trackingPosition!=null&&(t.type!=='series'||!validPosition(t.trackingPosition)))fail('tracking position');
     if(t.rating!=null&&(typeof t.rating!=='number'||!Number.isFinite(t.rating)||t.rating<0||t.rating>10))fail('rating');
     if(!dateOK(t.dateAdded)||t.collectionIds!=null&&(!Array.isArray(t.collectionIds)||t.collectionIds.some(id=>!maps.collections.has(id))))fail('title reference');
@@ -37,7 +39,8 @@ export function inspectSnapshot(text){
   const watched=new Set();
   for(const event of tables.viewingEvents){
     const t=maps.entries.get(event.entryId),episode=maps.episodes.get(event.episodeId);
-    const key=event.entryId+':'+(event.episodeId??'movie');
+    const cycle=event.watchCycle??0,key=event.entryId+':'+cycle+':'+(event.episodeId??'movie');
+    if(!Number.isInteger(cycle)||cycle<0||cycle>(t?.watchCycle??0))fail('viewing session');
     if(!t||!dateOK(event.watchedAt)||!Number.isInteger(event.sequence)||event.sequence<1||watched.has(key)||t.type==='series'&&episode?.entryId!==t.id||t.type==='movie'&&event.episodeId!=null)fail('watch history');
     watched.add(key);
   }

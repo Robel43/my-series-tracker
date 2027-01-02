@@ -1,4 +1,5 @@
 import {atOrBefore,validPosition} from './progress.mjs';
+import {findDuplicate} from './smart-library.mjs';
 // Local-only library operations. No original source records or dated watch history are rewritten.
 const integer=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max;
 export const validDateKey=value=>{
@@ -58,6 +59,7 @@ export function calendarFile(items){
   return lines.map(line=>{let out='',part='',bytes=0;for(const ch of line){const n=encoder.encode(ch).length;if(bytes+n>75){out+=part+'\r\n';part=' ';bytes=1;}part+=ch;bytes+=n;}return out+part}).join('\r\n')+'\r\n';
 }
 export function validateExtra(input){
+  if(input.franchise!==undefined&&(typeof input.franchise!=='string'||input.franchise.length>120))throw Error('Franchise name is too long.');
   if(input.trackingPosition!==undefined&&!validPosition(input.trackingPosition))throw Error('Invalid season or episode.');
   if(input.runtimeMinutes!=null&&!integer(input.runtimeMinutes,1,1440))throw Error('Runtime must be between 1 and 1440 minutes.');
   if(input.premiereDate!=null&&!validDateKey(input.premiereDate))throw Error('Choose a valid premiere date.');
@@ -69,7 +71,8 @@ export function validateExtra(input){
   if(input.collectionIds!==undefined&&(!Array.isArray(input.collectionIds)||input.collectionIds.some(id=>typeof id!=='string')))throw Error('Invalid collection.');
 }
 export function extraFields(input){
-  const out={};for(const k of ['runtimeMinutes','premiereDate','nextReleaseDate','coverArt','backdropArt','tags','collectionIds','trackingPosition'])if(input[k]!==undefined)out[k]=input[k];
+  const out={};for(const k of ['runtimeMinutes','premiereDate','nextReleaseDate','coverArt','backdropArt','tags','collectionIds','trackingPosition','franchise'])if(input[k]!==undefined)out[k]=input[k];
+  if(input.franchise!==undefined)out.providerFranchise=null;
   if(input.coverArt!==undefined){out.providerCover=false;out.providerPosterPath=null;}
   if(input.backdropArt!==undefined){out.providerBackdrop=false;out.providerBackdropPath=null;}
   if(input.metadataId!=null){out.metadataId=input.metadataId;out.metadataProvider=input.metadataProvider??'tmdb';}
@@ -98,6 +101,7 @@ export async function editLibraryTitle(db,id,input,validateManual){
   return db.transaction('rw',db.table('entries'),db.table('seasons'),db.table('episodes'),db.table('viewingEvents'),db.table('collections'),async()=>{
     const entry=await db.table('entries').get(id);if(!entry||entry.deletedAt)throw Error('Title not found.');
     if(input.type!==entry.type)throw Error('Title type cannot change after creation.');
+    if(entry.title!==input.title.trim()&&!input.allowDuplicate&&findDuplicate(await db.table('entries').toArray(),input,id))throw Error('A title with this name is already in your library.');
     validateManual({...input,type:input.seasons?entry.type:'movie'});
     if(input.collectionIds?.length){const known=await db.table('collections').bulkGet(input.collectionIds);if(known.some(c=>!c))throw Error('Collection not found.');}
     const oldSeasons=await db.table('seasons').where('entryId').equals(id).toArray();

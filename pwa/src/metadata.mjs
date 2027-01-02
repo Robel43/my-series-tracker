@@ -30,9 +30,9 @@ export function normalizeSeries(show,seasonList,episodeList,images=[],today=dayK
   }
   const rows=[...seasons.values()].sort((a,b)=>a.number-b.number);let contiguous=[],partial=false;
   for(const s of rows){if(s.number!==contiguous.length+1||!s.count||s.count+contiguous.reduce((n,x)=>n+x.count,0)>5000){partial=true;break}contiguous.push({...s,episodes:s.episodes.sort((a,b)=>a.number-b.number)});}
-  const upcoming=contiguous.flatMap(s=>s.episodes).map(e=>e.airDate).filter(d=>d&&d>=today).sort()[0]??null;
+  const upcoming=[...contiguous.flatMap(s=>s.episodes).map(e=>e.airDate),...seasonList.filter(s=>int(s?.number,1,100)).map(s=>date(s.premiereDate))].filter(d=>d&&d>=today).sort()[0]??null;
   const background=(Array.isArray(images)?images:[]).filter(x=>x?.type==='background').sort((a,b)=>Number(!!b.main)-Number(!!a.main)).map(x=>imagePath(x.resolutions?.original?.url)).find(Boolean)??null;
-  return {provider:'tvmaze',id:show.id,title:str(show.name),premiereDate:date(show.premiered),nextReleaseDate:upcoming,posterPath:poster(show),backdropPath:background,genres:(Array.isArray(show.genres)?show.genres:[]).map(x=>str(x,80)).filter(Boolean).slice(0,30),description:shortDescription(show.summary), runtimeMinutes:int(show.averageRuntime,1,1440)?show.averageRuntime:int(show.runtime,1,1440)?show.runtime:null,seasons:contiguous,partial:partial||!contiguous.length,knownSeasons:rows.length,totalEpisodes:contiguous.reduce((n,s)=>n+s.count,0)};
+  return {provider:'tvmaze',seriesStatus:str(show.status,80),announcedSeasons:seasonList.filter(s=>int(s?.number,1,100)).map(s=>({number:s.number,premiereDate:date(s.premiereDate)})),id:show.id,title:str(show.name),premiereDate:date(show.premiered),nextReleaseDate:upcoming,posterPath:poster(show),backdropPath:background,genres:(Array.isArray(show.genres)?show.genres:[]).map(x=>str(x,80)).filter(Boolean).slice(0,30),description:shortDescription(show.summary), runtimeMinutes:int(show.averageRuntime,1,1440)?show.averageRuntime:int(show.runtime,1,1440)?show.runtime:null,seasons:contiguous,partial:partial||!contiguous.length,knownSeasons:rows.length,totalEpisodes:contiguous.reduce((n,s)=>n+s.count,0)};
 }
 async function fetchJson(resource,params={}){
   const query=new URLSearchParams({resource,...params});
