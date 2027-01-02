@@ -404,7 +404,7 @@ progress::-webkit-progress-value {transition:width .7s cubic-bezier(.25,.65,.3,1
 .position-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .position-field {min-width:0;display:grid;gap:6px}
 .position-field label {font-size:14px;color:var(--muted);font-weight:650}
-.stepper {display:grid;grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--surface2);overflow:hidden}
+.stepper {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--surface2);overflow:hidden}
 .stepper button {padding:0;min-width:0;min-height:46px;font-size:21px;background:transparent;border:0;border-radius:0;color:var(--accent)}
 .stepper input:not([type=checkbox]) {text-align:center;min-width:0;border:0;background:transparent;padding:8px 1px;border-radius:0;font-weight:750;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
 .stepper input::-webkit-inner-spin-button,.stepper input::-webkit-outer-spin-button {appearance:none;margin:0}
@@ -433,5 +433,5 @@ progress::-webkit-progress-value {transition:width .7s cubic-bezier(.25,.65,.3,1
 .metadata-footer .link {font-size:13px;min-height:44px}
 .release-sheet .position-fields {margin:5px 0}
 .release-sheet {max-height:calc(100dvh - 32px);overflow-y:auto}
-@media(max-width:360px){.stepper{grid-template-columns:32px minmax(0,1fr) 32px}.position-fields{gap:8px}.tracking-position>strong{font-size:15px}.tracking-row{gap:8px}}
+@media(max-width:360px){.stepper{grid-template-columns:40px minmax(0,1fr) 40px}.position-fields{gap:8px}.tracking-position>strong{font-size:15px}.tracking-row{gap:8px}}
 .summary-preview {font-size:14px;margin:10px 2px 6px;line-height:1.45}

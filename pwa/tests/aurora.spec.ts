@@ -8,7 +8,7 @@ test('phone-sized light/dark flows: exact ratings, series counts, latest Undo, s
   const path=new URL(req.url!,'http://localhost').pathname;
   if(path==='/api/metadata/search'){res.writeHead(200,{'Content-Type':'application/json'});res.end('{"available":false}');return}
   const f=resolve(root,'.'+(path==='/'?'/index.html':path));if(!f.startsWith(root+sep)){res.writeHead(403);res.end();return}
-  try{res.writeHead(200,{'Content-Type':mime[extname(f)]??'application/octet-stream'});res.end(await readFile(f))}catch{res.end()}
+  try{const bytes=await readFile(f);res.writeHead(200,{'Content-Type':mime[extname(f)]??'application/octet-stream'});res.end(bytes)}catch{res.writeHead(404);res.end()}
  });
  await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));
  const a=server.address();if(!a||typeof a==='string')throw Error('No server');
