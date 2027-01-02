@@ -1,3 +1,4 @@
+import {protect,boundedJson} from '../../../server/metadata-guard.js';
 // Keyless factual film metadata, with only Commons poster files (P3383).
 // No arbitrary upstream URLs or private library information.
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -10,7 +11,7 @@ export const validFilename=f=>typeof f==='string'&&f.length>3&&f.length<=200&&!/
 async function get(host,params){
  const r=await fetch(host+'?'+new URLSearchParams({format:'json',...params}),{headers:agent,signal:AbortSignal.timeout(12000),redirect:'error'});
  if(!r.ok)throw Error('Provider unavailable');
- const raw=await r.text();if(raw.length>4*1024*1024)throw Error('Response too large');return JSON.parse(raw);
+ return boundedJson(r,4*1024*1024);
 }
 export async function commonsInfo(file){
  if(!validFilename(file))return null;
@@ -24,7 +25,7 @@ export async function commonsInfo(file){
  const plain=s=>String(s??'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,180);
  return {url:url.href,license,credit:plain(info.extmetadata?.Artist?.value)||'Wikimedia Commons',file};
 }
-export async function onRequest({request}){
+export const onRequest=protect('wikidata',async function({request}){
  if(request.method!=='GET')return json({error:'Method not allowed'},405);
  const p=new URL(request.url).searchParams,resource=p.get('resource');
  try{
@@ -55,4 +56,4 @@ export async function onRequest({request}){
   }
   return json({error:'Invalid lookup'},400);
  }catch{return json({error:'Wikimedia unavailable'},502)}
-}
+});

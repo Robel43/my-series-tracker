@@ -1,9 +1,10 @@
+import {protect,tmdbConfigured} from '../../../server/metadata-guard.js';
 // Same-origin, bounded artwork retrieval after an explicit selection.
 // Enable only after the private preview has access controls and TMDB attribution.
 export const isPosterPath=path=>typeof path==='string'&&/^\/[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png|webp)$/i.test(path);
 const limit=2*1024*1024;
-export const metadataEnabled=env=>env.TMDB_METADATA_ENABLED==='1'&&!!env.TMDB_API_READ_TOKEN;
-export async function onRequest({request,env}){
+export const metadataEnabled=tmdbConfigured;
+export const onRequest=protect('artwork',async function({request,env}){
  if(request.method!=='GET')return new Response('Method not allowed',{status:405});
  if(!metadataEnabled(env))return new Response('Artwork search is not configured',{status:503});
  const path=new URL(request.url).searchParams.get('path');
@@ -17,4 +18,4 @@ export async function onRequest({request,env}){
   while(true){const part=await reader.read();if(part.done)break;bytes+=part.value.length;if(bytes>limit){await reader.cancel();return new Response('Artwork too large',{status:502})}chunks.push(part.value)}
   return new Response(new Blob(chunks,{type:mime}),{headers:{'Content-Type':mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
  }catch{return new Response('Artwork unavailable',{status:502})}
-}
+});

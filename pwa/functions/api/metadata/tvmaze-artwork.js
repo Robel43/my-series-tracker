@@ -1,5 +1,6 @@
+import {protect} from '../../../server/metadata-guard.js';
 // Public TVmaze image CDN only; no arbitrary path, query, redirect or credential forwarding.
-export async function onRequest({request}){
+export const onRequest=protect('tvmaze-artwork',async function({request}){
   if(request.method!=='GET')return new Response('Method not allowed',{status:405});
   const path=new URL(request.url).searchParams.get('path')||'';
   if(!/^\/uploads\/images\/(?:medium_portrait|medium_landscape|original_untouched|medium_untouched)\/\d{1,7}\/\d{1,12}\.(?:jpg|jpeg|png|webp)$/i.test(path))return new Response('Invalid image path',{status:400});
@@ -12,4 +13,4 @@ export async function onRequest({request}){
     while(true){const v=await reader.read();if(v.done)break;size+=v.value.length;if(size>limit){await reader.cancel();return new Response('Artwork too large',{status:502})}parts.push(v.value)}
     return new Response(new Blob(parts,{type:mime}),{headers:{'Content-Type':mime,'Cache-Control':'public, max-age=86400','X-Content-Type-Options':'nosniff'}});
   }catch{return new Response('Artwork unavailable',{status:502})}
-}
+});

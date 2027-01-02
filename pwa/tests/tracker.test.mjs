@@ -1,3 +1,4 @@
+import {quotaFixture} from './quota-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
@@ -54,20 +55,20 @@ test('online search availability and validation, no token in response',async()=>
  const request=q=>new Request('https://beta.example/api/metadata/search?'+q);
  assert.equal((await (await onRequest({request:request('check=1'),env:{}})).json()).available,false);
  assert.equal((await onRequest({request:request('q=abc&type=series'),env:{}})).status,503);
- assert.equal((await onRequest({request:request('q=abc&type=evil'),env:{TMDB_API_READ_TOKEN:'test-only',TMDB_METADATA_ENABLED:'1'}})).status,400);
+ assert.equal((await onRequest({request:request('q=abc&type=evil'),env:{TMDB_API_READ_TOKEN:'test-only',TMDB_METADATA_ENABLED:'1',METADATA_QUOTA:quotaFixture()}})).status,400);
  const fetchOriginal=globalThis.fetch;
  try{
  globalThis.fetch=async(url,opts)=>{assert.equal(url.origin,'https://api.themoviedb.org');assert.equal(url.pathname,'/3/search/tv');assert.equal(url.searchParams.get('query'),'A & B');assert.equal(opts.headers.Authorization,'Bearer test-only');return new Response(JSON.stringify({results:[{id:15,name:'Example',first_air_date:'2024-01-02',overview:'Short text',poster_path:'/example.jpg',secret:'private'}]}),{status:200})};
- const response=await onRequest({request:request('q=A%20%26%20B&type=series'),env:{TMDB_API_READ_TOKEN:'test-only',TMDB_METADATA_ENABLED:'1'}});
+ const response=await onRequest({request:request('q=A%20%26%20B&type=series'),env:{TMDB_API_READ_TOKEN:'test-only',TMDB_METADATA_ENABLED:'1',METADATA_QUOTA:quotaFixture()}});
  assert.equal(response.status,200);const body=await response.text();assert.ok(!body.includes('test-only')&&!body.includes('private'));assert.equal(JSON.parse(body).results[0].title,'Example');assert.equal(JSON.parse(body).results[0].posterPath,'/example.jpg');
  globalThis.fetch=async()=>new Response('blocked',{status:429});
- assert.equal((await onRequest({request:request('q=abc&type=movie'),env:{TMDB_API_READ_TOKEN:'test-only',TMDB_METADATA_ENABLED:'1'}})).status,429);
+ assert.equal((await onRequest({request:request('q=abc&type=movie'),env:{TMDB_API_READ_TOKEN:'test-only',TMDB_METADATA_ENABLED:'1',METADATA_QUOTA:quotaFixture()}})).status,429);
  }finally{globalThis.fetch=fetchOriginal}
 });
 
 test('optional poster proxy is gated, rejects arbitrary paths and enforces provider origin and content',async()=>{
  const request=path=>new Request('https://beta.example/api/metadata/artwork?'+new URLSearchParams({path}));
- const env={TMDB_API_READ_TOKEN:'secret-token',TMDB_METADATA_ENABLED:'1'};
+ const env={TMDB_API_READ_TOKEN:'secret-token',TMDB_METADATA_ENABLED:'1',METADATA_QUOTA:quotaFixture()};
  assert.equal((await artwork({request:request('/abc.jpg'),env:{TMDB_API_READ_TOKEN:'secret-token'}})).status,503);
  assert.equal((await artwork({request:request('/../../evil.jpg'),env})).status,400);
  const prior=globalThis.fetch;

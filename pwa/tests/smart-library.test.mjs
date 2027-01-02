@@ -1,3 +1,4 @@
+import {quotaFixture} from './quota-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
@@ -70,6 +71,6 @@ test('TMDB movie metadata endpoint is secret-gated and returns bounded franchise
  assert.equal((await onRequest({request,env:{}})).status,503);
  const old=globalThis.fetch;try{
   globalThis.fetch=async(url,opts)=>{assert.match(String(url),/^https:\/\/api.themoviedb.org\/3\/movie\/123/);assert.equal(opts.headers.Authorization,'Bearer test-only');return new Response(JSON.stringify({id:123,title:'Film',belongs_to_collection:{id:99,name:'Film Collection'},release_date:'2020-01-01',poster_path:'/poster.jpg',backdrop_path:'/backdrop.jpg',overview:'Short description',runtime:100,genres:[{name:'Drama'}],cast:['Private'],token:'test-only'}))};
-  const r=await onRequest({request,env:{TMDB_METADATA_ENABLED:'1',TMDB_API_READ_TOKEN:'test-only'}});assert.equal(r.status,200);const body=await r.json();assert.equal(body.franchise,'Film Collection');assert.equal(body.posterPath,'/poster.jpg');assert.equal(body.backdropPath,'/backdrop.jpg');assert.equal(body.cast,undefined);assert.equal(body.token,undefined);
+  const r=await onRequest({request,env:{TMDB_METADATA_ENABLED:'1',TMDB_API_READ_TOKEN:'test-only',METADATA_QUOTA:quotaFixture()}});assert.equal(r.status,200);const body=await r.json();assert.equal(body.franchise,'Film Collection');assert.equal(body.posterPath,'/poster.jpg');assert.equal(body.backdropPath,'/backdrop.jpg');assert.equal(body.cast,undefined);assert.equal(body.token,undefined);
  }finally{globalThis.fetch=old}
 });
